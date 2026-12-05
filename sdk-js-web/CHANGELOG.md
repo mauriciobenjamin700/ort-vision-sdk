@@ -7,6 +7,29 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- **`onnxruntime-web` is loaded on demand, no longer imported statically.** A
+  static import put ONNX Runtime's JavaScript into every chunk that reached the
+  package, so an app importing a task from its boot path — or through a barrel
+  that re-exports one — paid for the runtime before its first paint, even on a
+  screen that never runs a model. On a production PWA the runtime chunk was
+  101.6 kB brotli of the 283.6 kB its `index.html` loaded. Measured with a
+  one-line app (`import { Classifier }`, esbuild `--bundle --splitting
+  --minify`, brotli): initial chunk 98.2 kB → 8.8 kB, with ONNX Runtime (90.2 kB)
+  in a chunk fetched on the first `OrtSession.create`. Nothing changes for code
+  that goes through the tasks or `OrtSession`.
+
+### Added
+
+- **`loadOrtRuntime()` and the `OrtRuntime` type.** Loads `onnxruntime-web` once
+  and returns its namespace; a failed import is retried on the next call. Call
+  it early to start the download ahead of the first session, or before
+  `toFloat32Tensor` when no session exists yet — that helper is synchronous and
+  now throws `OrtVisionError` when the runtime has not been loaded. Web-only:
+  the Python SDK imports `onnxruntime` at module load and has no bundle to keep
+  it out of.
+
 ## [0.13.0] - 2026-11-20
 
 ### Added

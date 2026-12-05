@@ -118,6 +118,9 @@ WEB_ONLY: dict[str, str] = {
     "DEFAULT_TENSOR_TYPE": "Names the fallback tensor type; Python spells it as a numpy dtype.",
     "Float16ArrayLike": "Structural stand-in for Float16Array; NumPy has float16 natively.",
     "hasFloat16Array": "Asks whether the browser can build a half tensor at all; NumPy always can.",
+    "loadOrtRuntime": "Loads onnxruntime-web on demand so it stays out of the page's boot "
+    "chunk; Python imports onnxruntime at module load and has no bundle to keep it out of.",
+    "OrtRuntime": "Type of the lazily loaded onnxruntime-web namespace; see loadOrtRuntime.",
     "readModelInputTypes": "Reads declared types out of the .onnx bytes; ORT-Web hides "
     "them, while Python reads them off the session.",
     "ClassifierOptions": "Named options object; Python takes keyword arguments.",

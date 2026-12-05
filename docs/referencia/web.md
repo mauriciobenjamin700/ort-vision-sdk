@@ -122,6 +122,11 @@ pipeline: `letterbox`, `resize`, `normalize`, `toCHW`, `toTensor`,
 `toFloat32`/`toFloat32Tensor`, `fromCv2`/`toCv2`, `softmax`, `topK`, `nms`,
 `batchedNms`, `decodeYolo`, `decodeYoloAnchors` e `decodeYoloSeg`.
 
+`loadOrtRuntime()` carrega o `onnxruntime-web` sob demanda e devolve o módulo
+(tipo `OrtRuntime`). As tarefas já o aguardam; chame-o você antes de
+`toFloat32Tensor` sem sessão, ou cedo para adiantar o download. Ver
+[Carregamento](../guia/desempenho.md#carregamento-o-runtime-fica-fora-da-abertura-da-pagina).
+
 ### O caminho rápido que as tarefas tomam
 
 Os primitivos acima alocam e varrem o buffer inteiro a cada chamada — a forma

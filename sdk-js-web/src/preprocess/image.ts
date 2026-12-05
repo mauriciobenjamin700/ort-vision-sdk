@@ -6,7 +6,7 @@
  * depending on the operation.
  */
 
-import * as ortRuntime from "onnxruntime-web";
+import { ortRuntime } from "../core/runtime.js";
 import type * as ort from "onnxruntime-web";
 
 import {
@@ -117,7 +117,7 @@ export function toFloat32Tensor(
   data: Float32Array,
   dims: readonly number[],
 ): ort.Tensor {
-  return new ortRuntime.Tensor("float32", data, dims as number[]);
+  return new (ortRuntime().Tensor)("float32", data, dims as number[]);
 }
 
 /**

@@ -3,7 +3,7 @@
  */
 
 import type * as ort from "onnxruntime-web";
-import * as ortRuntime from "onnxruntime-web";
+import { loadOrtRuntime, ortRuntime } from "./runtime.js";
 
 import {
   DEFAULT_TENSOR_TYPE,
@@ -75,9 +75,14 @@ function warmRuntime(specs: readonly ProviderSpec[]): Promise<void> {
   if (pending === undefined) {
     pending = (async () => {
       try {
-        const probe = Uint8Array.from(atob(RUNTIME_PROBE_MODEL), (c) => c.charCodeAt(0));
-        const session = await ortRuntime.InferenceSession.create(probe, {
-          executionProviders: specs as ort.InferenceSession.SessionOptions["executionProviders"],
+        const probe = Uint8Array.from(atob(RUNTIME_PROBE_MODEL), (c) =>
+          c.charCodeAt(0),
+        );
+        const session = await (
+          await loadOrtRuntime()
+        ).InferenceSession.create(probe, {
+          executionProviders:
+            specs as ort.InferenceSession.SessionOptions["executionProviders"],
         });
         await session.release();
       } catch {
@@ -163,7 +168,8 @@ async function keepHalfOffWebGpuWithoutF16(
   source: ModelSource,
 ): Promise<ProviderSpec[]> {
   if (!specs.some((spec) => providerName(spec) === "webgpu")) return [...specs];
-  if (typeof source === "string" || !modelHasHalfWeights(source)) return [...specs];
+  if (typeof source === "string" || !modelHasHalfWeights(source))
+    return [...specs];
   if (await webGpuHasShaderF16()) return [...specs];
   const kept = specs.filter((spec) => providerName(spec) !== "webgpu");
   console.warn(
@@ -217,15 +223,22 @@ function prepareWebGpuFallback(
   return async () => {
     const options = {
       ...sessionOptions,
-      executionProviders: rest as ort.InferenceSession.SessionOptions["executionProviders"],
+      executionProviders:
+        rest as ort.InferenceSession.SessionOptions["executionProviders"],
     };
     let session: ort.InferenceSession;
     if (typeof model === "string") {
-      session = await ortRuntime.InferenceSession.create(model, options);
+      session = await (
+        await loadOrtRuntime()
+      ).InferenceSession.create(model, options);
     } else if (model instanceof Uint8Array) {
-      session = await ortRuntime.InferenceSession.create(model, options);
+      session = await (
+        await loadOrtRuntime()
+      ).InferenceSession.create(model, options);
     } else {
-      session = await ortRuntime.InferenceSession.create(model as ArrayBuffer, options);
+      session = await (
+        await loadOrtRuntime()
+      ).InferenceSession.create(model as ArrayBuffer, options);
     }
     return { session, providers: rest.map(providerName) };
   };
@@ -261,7 +274,10 @@ export const DEFAULT_MODEL_CACHE = "ort-vision-sdk-models";
  *   always go to the network.
  * @returns The model bytes, or the original URL when they could not be fetched.
  */
-async function fetchModel(url: string, cacheName: string | null): Promise<Uint8Array | string> {
+async function fetchModel(
+  url: string,
+  cacheName: string | null,
+): Promise<Uint8Array | string> {
   const cache = cacheName === null ? null : await openCache(cacheName);
   if (cache !== null) {
     const hit = await cache.match(url).catch(() => undefined);
@@ -270,7 +286,10 @@ async function fetchModel(url: string, cacheName: string | null): Promise<Uint8A
   try {
     const response = await fetch(url);
     if (!response.ok) {
-      warnMetadataUnavailable(url, `HTTP ${response.status} ${response.statusText}`);
+      warnMetadataUnavailable(
+        url,
+        `HTTP ${response.status} ${response.statusText}`,
+      );
       return url;
     }
     const buffer = await response.arrayBuffer();
@@ -295,7 +314,11 @@ async function fetchModel(url: string, cacheName: string | null): Promise<Uint8A
  * @param url Cache key.
  * @param buffer The model.
  */
-async function storeModel(cache: Cache, url: string, buffer: ArrayBuffer): Promise<void> {
+async function storeModel(
+  cache: Cache,
+  url: string,
+  buffer: ArrayBuffer,
+): Promise<void> {
   try {
     await cache.put(url, new Response(buffer));
   } catch {
@@ -470,8 +493,12 @@ function warnOnUnreadableTypes(): void {
  * @throws {@link ModelLoadError} when the graph wants half precision and the
  *   runtime has no `Float16Array`.
  */
-function assertFeedableTypes(inputTypes: Readonly<Record<string, string>>): void {
-  const half = Object.entries(inputTypes).filter(([, type]) => type === "float16");
+function assertFeedableTypes(
+  inputTypes: Readonly<Record<string, string>>,
+): void {
+  const half = Object.entries(inputTypes).filter(
+    ([, type]) => type === "float16",
+  );
   if (half.length === 0 || hasFloat16Array()) return;
   const names = half.map(([name]) => name).join(", ");
   throw new ModelLoadError(
@@ -597,8 +624,13 @@ export class OrtSession {
     const requested = resolveProviders(options.providers);
     const wantsMetadata = options.readMetadata !== false;
     const cacheName =
-      options.cache === true ? DEFAULT_MODEL_CACHE : options.cache ? options.cache : null;
-    const shouldFetch = typeof model === "string" && (wantsMetadata || cacheName !== null);
+      options.cache === true
+        ? DEFAULT_MODEL_CACHE
+        : options.cache
+          ? options.cache
+          : null;
+    const shouldFetch =
+      typeof model === "string" && (wantsMetadata || cacheName !== null);
     const detection = detectProviders(requested).then((detected) =>
       detected.length > 0 ? detected : [FALLBACK_PROVIDER],
     );
@@ -608,7 +640,9 @@ export class OrtSession {
       shouldFetch ? detection.then(warmRuntime) : Promise.resolve(),
     ]);
     const metadata =
-      wantsMetadata && typeof source !== "string" ? readModelMetadata(source) : {};
+      wantsMetadata && typeof source !== "string"
+        ? readModelMetadata(source)
+        : {};
     const specs = await keepHalfOffWebGpuWithoutF16(
       keepQuantizedOffWebGpu(detected, metadata),
       source,
@@ -618,7 +652,10 @@ export class OrtSession {
     if (options.providers !== undefined && options.providers.length > 0) {
       warnOnDroppedProviders(requestedNames, detected.map(providerName));
     }
-    if (metadata[GRAPH_OPTIMIZATION_KEY] !== undefined && providers.includes("webgpu")) {
+    if (
+      metadata[GRAPH_OPTIMIZATION_KEY] !== undefined &&
+      providers.includes("webgpu")
+    ) {
       warnPreOptimizedOnWebGpu();
     }
     const preOptimized =
@@ -627,12 +664,15 @@ export class OrtSession {
     const sessionOptions: ort.InferenceSession.SessionOptions = {
       ...(preOptimized ? { graphOptimizationLevel: "disabled" as const } : {}),
       ...(options.sessionOptions ?? {}),
-      executionProviders: specs as ort.InferenceSession.SessionOptions["executionProviders"],
+      executionProviders:
+        specs as ort.InferenceSession.SessionOptions["executionProviders"],
     };
     const inputTypes =
       typeof source !== "string" ? declaredInputTypes(source) : {};
     const fileShapes =
-      typeof source !== "string" ? readModelShapes(source) : { inputs: {}, outputs: {} };
+      typeof source !== "string"
+        ? readModelShapes(source)
+        : { inputs: {}, outputs: {} };
     if (typeof source !== "string" && Object.keys(inputTypes).length === 0) {
       warnOnUnreadableTypes();
     }
@@ -641,14 +681,17 @@ export class OrtSession {
     let session: ort.InferenceSession;
     try {
       if (typeof source === "string") {
-        session = await ortRuntime.InferenceSession.create(source, sessionOptions);
+        session = await (
+          await loadOrtRuntime()
+        ).InferenceSession.create(source, sessionOptions);
       } else if (source instanceof Uint8Array) {
-        session = await ortRuntime.InferenceSession.create(source, sessionOptions);
+        session = await (
+          await loadOrtRuntime()
+        ).InferenceSession.create(source, sessionOptions);
       } else {
-        session = await ortRuntime.InferenceSession.create(
-          source as ArrayBuffer,
-          sessionOptions,
-        );
+        session = await (
+          await loadOrtRuntime()
+        ).InferenceSession.create(source as ArrayBuffer, sessionOptions);
       }
     } catch (err) {
       throw new ModelLoadError(
@@ -676,7 +719,9 @@ export class OrtSession {
    * read it and convert at the feed boundary.
    */
   get inputDtypes(): readonly string[] {
-    return this.inputNames.map((name) => this._inputTypes[name] ?? DEFAULT_TENSOR_TYPE);
+    return this.inputNames.map(
+      (name) => this._inputTypes[name] ?? DEFAULT_TENSOR_TYPE,
+    );
   }
 
   /** Tensor type the first input declares. */
@@ -714,8 +759,7 @@ export class OrtSession {
   get inputShapes(): readonly DeclaredShape[] {
     return this._shapesOf(
       this._session.inputMetadata as
-        | readonly ort.InferenceSession.ValueMetadata[]
-        | undefined,
+        readonly ort.InferenceSession.ValueMetadata[] | undefined,
       this._session.inputNames,
       this._fileShapes.inputs,
     );
@@ -740,8 +784,7 @@ export class OrtSession {
   get outputShapes(): readonly DeclaredShape[] {
     return this._shapesOf(
       this._session.outputMetadata as
-        | readonly ort.InferenceSession.ValueMetadata[]
-        | undefined,
+        readonly ort.InferenceSession.ValueMetadata[] | undefined,
       this._session.outputNames,
       this._fileShapes.outputs,
     );
@@ -853,10 +896,9 @@ export class OrtSession {
       if (this._fallback !== null && isWebGpuFailure(err)) {
         return this._runAfterFallback(feeds, err);
       }
-      throw new InferenceError(
-        `Inference failed: ${(err as Error).message}`,
-        { cause: err },
-      );
+      throw new InferenceError(`Inference failed: ${(err as Error).message}`, {
+        cause: err,
+      });
     }
   }
 
@@ -902,10 +944,9 @@ export class OrtSession {
       const result = await this._session.run(this._asDeclaredTypes(feeds));
       return result as Record<string, ort.Tensor>;
     } catch (err) {
-      throw new InferenceError(
-        `Inference failed: ${(err as Error).message}`,
-        { cause: err },
-      );
+      throw new InferenceError(`Inference failed: ${(err as Error).message}`, {
+        cause: err,
+      });
     }
   }
 
@@ -934,7 +975,7 @@ export class OrtSession {
       const data = toFeedData(tensor.data, declared);
       if (data === tensor.data) continue;
       converted ??= { ...feeds };
-      converted[name] = new ortRuntime.Tensor(
+      converted[name] = new (ortRuntime().Tensor)(
         declared as "float16",
         data as unknown as Float32Array,
         tensor.dims as number[],

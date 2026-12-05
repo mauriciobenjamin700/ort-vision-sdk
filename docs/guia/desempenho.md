@@ -87,6 +87,35 @@ export default defineConfig({
 O SDK também passa a usar esse build, porque ele importa `onnxruntime-web`. Peça
 `providers: ["wasm"]` nas tarefas: o build só WASM não tem WebGPU para oferecer.
 
+## Carregamento: o runtime fica fora da abertura da página
+
+O SDK não importa o `onnxruntime-web` estaticamente: o módulo é baixado na
+primeira criação de sessão. Antes, importar uma tarefa (`Classifier`,
+`Detector`…) de um módulo que a página carrega na abertura — ou de um barrel que
+re-exporta uma — colocava o JavaScript do ONNX Runtime no chunk inicial, mesmo
+que nenhum modelo rodasse naquela tela. Medido com um app de uma linha
+(`import { Classifier }`, esbuild com `--splitting`, brotli):
+
+| | Chunk inicial | Chunk sob demanda |
+| --- | --- | --- |
+| `web-v0.13.0` | 98,2 kB | — |
+| Agora | **8,8 kB** | 90,2 kB (ONNX Runtime) |
+
+Você não muda nada. Para começar o download antes — por exemplo, enquanto o
+usuário ainda está na tela anterior à câmera — chame `loadOrtRuntime()`:
+
+```typescript
+import { loadOrtRuntime } from "@mauriciobenjamin700/ort-vision-sdk-web";
+
+void loadOrtRuntime();
+```
+
+!!! note "Monta tensor sem criar sessão? Carregue o runtime antes"
+    `toFloat32Tensor` é síncrono e precisa do runtime já carregado. Dentro das
+    tarefas isso é sempre verdade, porque toda sessão passa por
+    `OrtSession.create`. Fora delas, `await loadOrtRuntime()` antes da primeira
+    chamada; sem isso ela lança `OrtVisionError`.
+
 ## Criação: otimize o grafo uma vez, no build
 
 Toda sessão do ONNX Runtime roda o **otimizador de grafo** antes de inferir:

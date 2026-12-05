@@ -80,6 +80,7 @@ export {
   resolveProviders,
 } from "./core/providers.js";
 export { type Speed, SpeedTimer } from "./core/timing.js";
+export { loadOrtRuntime, type OrtRuntime } from "./core/runtime.js";
 export {
   CUSTOM_NORMALIZATION,
   IDENTITY_MEAN,

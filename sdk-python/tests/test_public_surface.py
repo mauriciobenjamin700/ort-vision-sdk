@@ -190,6 +190,12 @@ PYTHON_ONLY: dict[str, str] = {
     "the web SDK does not load .ort (spec phase 2).",
     "OrtOptimizationStyle": "Build-time .onnx→.ort conversion for ORT Mobile via ONNX Runtime's Python tools; "
     "the web SDK does not load .ort (spec phase 2).",
+    "benchmark_model": "Build-time comparison of model variants on native ORT; browser measurement "
+    "lives in bench/browser.",
+    "BenchmarkReport": "Build-time comparison of model variants on native ORT; browser measurement "
+    "lives in bench/browser.",
+    "StageStats": "Build-time comparison of model variants on native ORT; browser measurement "
+    "lives in bench/browser.",
     "add_batch_dim": "NumPy layout helper; the browser builds the batch axis in the "
     "pipeline buffer.",
     "reduction_factor": "Box-reduction step of the NumPy resize; the browser resamples "

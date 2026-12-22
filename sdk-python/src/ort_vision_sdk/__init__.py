@@ -18,6 +18,9 @@ strict type checkers treat a plain ``from x import Y`` in a package root as a
 private import and flag every consumer that uses it.
 """
 
+from ort_vision_sdk.benchmark import BenchmarkReport as BenchmarkReport
+from ort_vision_sdk.benchmark import StageStats as StageStats
+from ort_vision_sdk.benchmark import benchmark_model as benchmark_model
 from ort_vision_sdk.core import STAGES as STAGES
 from ort_vision_sdk.core import FusionError as FusionError
 from ort_vision_sdk.core import ImageLoadError as ImageLoadError
@@ -147,6 +150,7 @@ __all__: list[str] = [
     "OUTPUT_SCORES",
     "QUANTIZATION_KEY",
     "STAGES",
+    "BenchmarkReport",
     "BoundingBox",
     "Boxes",
     "ClassProbability",
@@ -188,12 +192,14 @@ __all__: list[str] = [
     "SegmenterHead",
     "SpeedTimer",
     "Stage",
+    "StageStats",
     "VisionTask",
     "__version__",
     "add_batch_dim",
     "as_float32",
     "available_providers",
     "batched_nms",
+    "benchmark_model",
     "convert_to_fp16",
     "decode_yolo",
     "decode_yolo_anchors",

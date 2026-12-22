@@ -166,6 +166,9 @@ dele. Ver [Pipelines fundidos](../guia/pipeline.md).
 | `export_ort(model, output, *, style="fixed")` | Converte um `.onnx` para o formato `.ort` do ORT Mobile e grava o `required_operators` config ao lado, preservando a metadata. `"fixed"` otimiza na conversão; `"runtime"` deixa o aparelho otimizar depois do particionamento NNAPI/CoreML. Extra `[mobile]`. |
 | `OrtExport` | Retorno do `export_ort`: `model` (o `.ort`) e `operators_config`. |
 | `OrtOptimizationStyle` | `Literal["fixed", "runtime"]`. |
+| `benchmark_model(model, images, *, task=None, runs=50, warmup=5, providers=None)` | Mede uma variante do modelo pela própria tarefa: tamanho do arquivo, tempo de criação da tarefa e p50/p95 de cada etapa do `predict()`. As imagens são decodificadas uma vez antes da medição, então `load` reflete arrays em memória. Sem extra. |
+| `BenchmarkReport` | Retorno do `benchmark_model`: `model`, `size_bytes`, `session_ms`, `stages`, `total`, `runs`, `providers` e `ort_version`. |
+| `StageStats` | Percentis `p50` e `p95`, em milissegundos. |
 
 ## Imagens e rótulos
 

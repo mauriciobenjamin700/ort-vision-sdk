@@ -23,6 +23,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   stderr), `output` must be a `.ort` path, and an optimization level set
   through `ORT_CONVERT_ONNX_MODELS_TO_ORT_OPTIMIZATION_LEVEL` is honoured.
   Needs the `[mobile]` extra.
+- **`benchmark_model(model, images, ...)`**, with **`BenchmarkReport`** and
+  **`StageStats`**. Measures one model variant (`.onnx` or `.ort`, FP32, FP16
+  or INT8) through the task that runs it: file size, task creation time, and
+  p50/p95 of each `predict()` stage and of their sum, with the providers and
+  `onnxruntime` version used. Images are decoded once up front, so `load`
+  reflects in-memory arrays. Works with the base install.
 
 ## [0.12.1] - 2026-11-20
 

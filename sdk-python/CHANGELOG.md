@@ -18,10 +18,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   ORT Mobile loads, through ONNX Runtime's own converter, and writes the
   `required_operators` config next to it; the metadata is preserved. `"fixed"`
   optimizes at conversion, `"runtime"` leaves it to the device after
-  NNAPI/CoreML partitioning; the target platform is always ARM. The converter
-  is silent and an optimization level set through
-  `ORT_CONVERT_ONNX_MODELS_TO_ORT_OPTIMIZATION_LEVEL` is honoured. Needs the
-  `[mobile]` extra.
+  NNAPI/CoreML partitioning; the target platform is always ARM. The
+  converter's `print` output is kept off stdout (its imports may still log to
+  stderr), `output` must be a `.ort` path, and an optimization level set
+  through `ORT_CONVERT_ONNX_MODELS_TO_ORT_OPTIMIZATION_LEVEL` is honoured.
+  Needs the `[mobile]` extra.
 
 ## [0.12.1] - 2026-11-20
 

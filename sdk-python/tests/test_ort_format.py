@@ -144,3 +144,35 @@ def test_missing_onnx_raises_import_error(
 
     with pytest.raises(ImportError, match=r"ort-vision-sdk\[mobile\]"):
         export_ort(MODELS / "tiny_detector.onnx", tmp_path / "m.ort")
+
+
+def test_rejects_existing_directory_output(tmp_path: Path) -> None:
+    target = tmp_path / "out.ort"
+    target.mkdir()
+
+    with pytest.raises(ValueError, match="directory"):
+        export_ort(MODELS / "tiny_detector.onnx", target)
+
+
+def test_rejects_non_ort_output(tmp_path: Path) -> None:
+    source = tmp_path / "m.onnx"
+    source.write_bytes((MODELS / "tiny_detector.onnx").read_bytes())
+
+    with pytest.raises(ValueError, match=r"\.ort"):
+        export_ort(source, source)
+
+    assert source.read_bytes() == (MODELS / "tiny_detector.onnx").read_bytes()
+
+
+@pytest.mark.parametrize("name", ["x.optimized.onnx", "x.with_runtime_opt.onnx"])
+def test_converts_inputs_with_names_the_converter_treats_specially(
+    tmp_path: Path, name: str
+) -> None:
+    source = tmp_path / name
+    source.write_bytes((MODELS / "tiny_detector.onnx").read_bytes())
+
+    result = export_ort(source, tmp_path / "out" / "m.ort")
+
+    assert result.model.is_file()
+    assert result.operators_config.is_file()
+    assert _metadata(result.model)["task"] == "detect"

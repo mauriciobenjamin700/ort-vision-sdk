@@ -104,13 +104,16 @@ def export_ort(
 ) -> OrtExport:
     """Convert an ``.onnx`` model to the ORT format for ORT Mobile.
 
-    The input is copied into a private temporary directory before conversion,
-    because the runtime style writes scratch files next to its input, and the
-    converter's console output is suppressed.
+    The input is copied into a private temporary directory under a fixed name
+    before conversion: the runtime style writes scratch files next to its
+    input, and the converter skips files named ``*.optimized.onnx``, so the
+    caller's file name never reaches it. The converter's ``print`` output is
+    kept off stdout; the logging its imports configure may still reach stderr.
 
     Args:
         model (str | Path): Source ``.onnx`` file.
-        output (str | Path): Where to write the ``.ort`` model. The operators
+        output (str | Path): Where to write the ``.ort`` model; it must end in
+            ``.ort``, which also keeps it from overwriting ``model``. The operators
             config is written next to it as
             ``<output without suffix>.required_operators.config``. Missing
             parent directories are created; existing files are overwritten.
@@ -123,7 +126,8 @@ def export_ort(
 
     Raises:
         FileNotFoundError: If ``model`` does not exist.
-        ValueError: If ``model`` is not an ``.onnx`` file or ``style`` is not
+        ValueError: If ``model`` is not an ``.onnx`` file, ``output`` is an
+            existing directory or does not end in ``.ort``, or ``style`` is not
             ``"fixed"`` or ``"runtime"``.
         ImportError: If the ``[mobile]`` extra is not installed.
         RuntimeError: If the converter does not produce the expected files.
@@ -133,6 +137,11 @@ def export_ort(
         raise FileNotFoundError(f"Model not found: {source}")
     if source.suffix.lower() != ".onnx":
         raise ValueError(f"export_ort converts .onnx models, got {source.name}.")
+    destination = Path(output)
+    if destination.is_dir():
+        raise ValueError(f"output must be a .ort file path, got the directory {destination}.")
+    if destination.suffix.lower() != ".ort":
+        raise ValueError(f"output must end in .ort, got {destination.name}.")
     if style not in get_args(OrtOptimizationStyle):
         raise ValueError(f"style must be 'fixed' or 'runtime', got {style!r}.")
     try:
@@ -147,7 +156,6 @@ def export_ort(
             'Install it with: pip install "ort-vision-sdk[mobile]"'
         ) from exc
 
-    destination = Path(output)
     config = destination.with_suffix(".required_operators.config")
     optimization = OptimizationStyle.Fixed if style == "fixed" else OptimizationStyle.Runtime
     with tempfile.TemporaryDirectory() as scratch:
@@ -155,7 +163,7 @@ def export_ort(
         inputs = work / "in"
         produced = work / "out"
         inputs.mkdir()
-        staged = inputs / source.name
+        staged = inputs / "model.onnx"
         shutil.copyfile(source, staged)
         with contextlib.redirect_stdout(io.StringIO()):
             convert_onnx_models_to_ort(

@@ -367,6 +367,8 @@
       
         
       
+        
+      
     
     
       
@@ -622,6 +624,27 @@
   
   <span class="md-ellipsis">
     Meia precisão (FP16)
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guia/mobile/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    Mobile nativo (.ort)
   </span>
   
 
@@ -1382,6 +1405,10 @@ navegador só carrega o <code>.onnx</code> resultante. Ver
 pipeline: <code>letterbox</code>, <code>resize</code>, <code>normalize</code>, <code>toCHW</code>, <code>toTensor</code>,
 <code>toFloat32</code>/<code>toFloat32Tensor</code>, <code>fromCv2</code>/<code>toCv2</code>, <code>softmax</code>, <code>topK</code>, <code>nms</code>,
 <code>batchedNms</code>, <code>decodeYolo</code>, <code>decodeYoloAnchors</code> e <code>decodeYoloSeg</code>.</p>
+<p><code>loadOrtRuntime()</code> carrega o <code>onnxruntime-web</code> sob demanda e devolve o módulo
+(tipo <code>OrtRuntime</code>). As tarefas já o aguardam; chame-o você antes de
+<code>toFloat32Tensor</code> sem sessão, ou cedo para adiantar o download. Ver
+<a href="../../guia/desempenho/#carregamento-o-runtime-fica-fora-da-abertura-da-pagina">Carregamento</a>.</p>
 <h3 id="o-caminho-rapido-que-as-tarefas-tomam">O caminho rápido que as tarefas tomam</h3>
 <p>Os primitivos acima alocam e varrem o buffer inteiro a cada chamada — a forma
 certa para uma biblioteca, a errada para um laço de vídeo. As tarefas internas

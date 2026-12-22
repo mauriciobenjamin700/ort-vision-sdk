@@ -369,6 +369,8 @@
       
         
       
+        
+      
     
     
       
@@ -656,6 +658,15 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#loading-the-runtime-stays-out-of-the-pages-first-load" class="md-nav__link">
+    <span class="md-ellipsis">
+      Loading: the runtime stays out of the page's first load
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#creation-optimize-the-graph-once-at-build-time" class="md-nav__link">
     <span class="md-ellipsis">
       Creation: optimize the graph once, at build time
@@ -820,6 +831,27 @@
   
   <span class="md-ellipsis">
     Half precision (FP16)
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../mobile/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    Native mobile (.ort)
   </span>
   
 
@@ -1063,6 +1095,15 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#loading-the-runtime-stays-out-of-the-pages-first-load" class="md-nav__link">
+    <span class="md-ellipsis">
+      Loading: the runtime stays out of the page's first load
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#creation-optimize-the-graph-once-at-build-time" class="md-nav__link">
     <span class="md-ellipsis">
       Creation: optimize the graph once, at build time
@@ -1292,6 +1333,47 @@ Vite, in <code>vite.config.ts</code>:</p>
 </code></pre></div>
 <p>The SDK uses that build too, since it imports <code>onnxruntime-web</code>. Ask for
 <code>providers: ["wasm"]</code> in the tasks: the WASM-only build has no WebGPU to offer.</p>
+<h2 id="loading-the-runtime-stays-out-of-the-pages-first-load">Loading: the runtime stays out of the page's first load</h2>
+<p>The SDK does not import <code>onnxruntime-web</code> statically: the module is fetched on
+the first session creation. Before, importing a task (<code>Classifier</code>,
+<code>Detector</code>…) from a module the page loads at startup — or from a barrel that
+re-exports one — put ONNX Runtime's JavaScript in the initial chunk, even when no
+model ran on that screen. Measured with a one-line app
+(<code>import { Classifier }</code>, esbuild with <code>--splitting</code>, brotli):</p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>Initial chunk</th>
+<th>On-demand chunk</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>web-v0.13.0</code></td>
+<td>98.2 kB</td>
+<td>—</td>
+</tr>
+<tr>
+<td>Now</td>
+<td><strong>8.8 kB</strong></td>
+<td>90.2 kB (ONNX Runtime)</td>
+</tr>
+</tbody>
+</table>
+<p>You change nothing. To start the download earlier — say, while the user is
+still on the screen before the camera — call <code>loadOrtRuntime()</code>:</p>
+<div class="highlight"><pre><span></span><code><span class="k">import</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">loadOrtRuntime</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="kr">from</span><span class="w"> </span><span class="s2">"@mauriciobenjamin700/ort-vision-sdk-web"</span><span class="p">;</span>
+
+<span class="ow">void</span><span class="w"> </span><span class="nx">loadOrtRuntime</span><span class="p">();</span>
+</code></pre></div>
+<div class="admonition note">
+<p class="admonition-title">Building a tensor without a session? Load the runtime first</p>
+<p><code>toFloat32Tensor</code> is synchronous and needs the runtime already loaded.
+Inside the tasks that always holds, because every session goes through
+<code>OrtSession.create</code>. Outside them, <code>await loadOrtRuntime()</code> before the first
+call; without it, it throws <code>OrtVisionError</code>.</p>
+</div>
 <h2 id="creation-optimize-the-graph-once-at-build-time">Creation: optimize the graph once, at build time</h2>
 <p>Every ONNX Runtime session runs the <strong>graph optimizer</strong> before it can infer:
 it folds constants, fuses operators, removes redundant nodes. That is most of

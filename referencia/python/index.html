@@ -13,7 +13,7 @@
         <link rel="canonical" href="https://mauriciobenjamin700.github.io/ort-vision-sdk/referencia/python/">
       
       
-        <link rel="prev" href="../../guia/meia-precisao/">
+        <link rel="prev" href="../../guia/mobile/">
       
       
         <link rel="next" href="../web/">
@@ -367,6 +367,8 @@
       
         
       
+        
+      
     
     
       
@@ -622,6 +624,27 @@
   
   <span class="md-ellipsis">
     Meia precisão (FP16)
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guia/mobile/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    Mobile nativo (.ort)
   </span>
   
 
@@ -1499,11 +1522,39 @@ dele. Ver <a href="../../guia/pipeline/">Pipelines fundidos</a>.</p>
 </tr>
 <tr>
 <td><code>quantize_model(model, output, calibration, task=None, per_channel=True)</code></td>
-<td>Grava uma cópia INT8 (QDQ) do modelo, calibrada com o pré-processamento da própria tarefa. Extra <code>[quantize]</code>.</td>
+<td>Grava uma cópia INT8 (QDQ) do modelo, calibrada com o pré-processamento da própria tarefa. Recusa fonte FP16. Extra <code>[quantize]</code>.</td>
 </tr>
 <tr>
 <td><code>QUANTIZATION_KEY</code></td>
 <td>Chave de metadata que o <code>quantize_model</code> grava (<code>"ort_vision_sdk.quantization"</code>); o SDK web roda um modelo marcado em WASM.</td>
+</tr>
+<tr>
+<td><code>convert_to_fp16(model, output)</code></td>
+<td>Grava uma cópia FP16 do modelo, mantendo entradas e saídas em float32 e a metadata. Recusa fonte que já é FP16. Extra <code>[mobile]</code>.</td>
+</tr>
+<tr>
+<td><code>export_ort(model, output, *, style="fixed")</code></td>
+<td>Converte um <code>.onnx</code> para o formato <code>.ort</code> do ORT Mobile e grava o <code>required_operators</code> config ao lado, preservando a metadata. <code>"fixed"</code> otimiza na conversão; <code>"runtime"</code> deixa o aparelho otimizar depois do particionamento NNAPI/CoreML. Extra <code>[mobile]</code>.</td>
+</tr>
+<tr>
+<td><code>OrtExport</code></td>
+<td>Retorno do <code>export_ort</code>: <code>model</code> (o <code>.ort</code>) e <code>operators_config</code>.</td>
+</tr>
+<tr>
+<td><code>OrtOptimizationStyle</code></td>
+<td><code>Literal["fixed", "runtime"]</code>.</td>
+</tr>
+<tr>
+<td><code>benchmark_model(model, images, *, task=None, runs=50, warmup=5, session_runs=5, providers=None)</code></td>
+<td>Mede uma variante do modelo pela própria tarefa: tamanho do arquivo, tempo de criação da tarefa (<code>session_ms</code>: mediana de <code>session_runs</code> construções, depois de uma de aquecimento não cronometrada) e p50/p95 de cada etapa do <code>predict()</code>. As imagens são decodificadas uma vez antes da medição, então <code>load</code> reflete arrays em memória. Sem extra.</td>
+</tr>
+<tr>
+<td><code>BenchmarkReport</code></td>
+<td>Retorno do <code>benchmark_model</code>: <code>model</code>, <code>size_bytes</code>, <code>session_ms</code>, <code>stages</code>, <code>total</code>, <code>runs</code>, <code>providers</code> e <code>ort_version</code>.</td>
+</tr>
+<tr>
+<td><code>StageStats</code></td>
+<td>Percentis <code>p50</code> e <code>p95</code>, em milissegundos.</td>
 </tr>
 </tbody>
 </table>

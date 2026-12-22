@@ -13,7 +13,7 @@
         <link rel="canonical" href="https://mauriciobenjamin700.github.io/ort-vision-sdk/en/referencia/python/">
       
       
-        <link rel="prev" href="../../guia/meia-precisao/">
+        <link rel="prev" href="../../guia/mobile/">
       
       
         <link rel="next" href="../web/">
@@ -367,6 +367,8 @@
       
         
       
+        
+      
     
     
       
@@ -622,6 +624,27 @@
   
   <span class="md-ellipsis">
     Half precision (FP16)
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guia/mobile/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    Native mobile (.ort)
   </span>
   
 
@@ -1497,11 +1520,39 @@ it. See <a href="../../guia/pipeline/">Fused pipelines</a>.</p>
 </tr>
 <tr>
 <td><code>quantize_model(model, output, calibration, task=None, per_channel=True)</code></td>
-<td>Writes an INT8 (QDQ) copy of the model, calibrated with the task's own preprocessing. <code>[quantize]</code> extra.</td>
+<td>Writes an INT8 (QDQ) copy of the model, calibrated with the task's own preprocessing. Refuses an FP16 source. <code>[quantize]</code> extra.</td>
 </tr>
 <tr>
 <td><code>QUANTIZATION_KEY</code></td>
 <td>Metadata key <code>quantize_model</code> writes (<code>"ort_vision_sdk.quantization"</code>); the web SDK runs a marked model on WASM.</td>
+</tr>
+<tr>
+<td><code>convert_to_fp16(model, output)</code></td>
+<td>Writes an FP16 copy of the model, keeping float32 inputs and outputs and the metadata. Refuses a source that is already FP16. <code>[mobile]</code> extra.</td>
+</tr>
+<tr>
+<td><code>export_ort(model, output, *, style="fixed")</code></td>
+<td>Converts an <code>.onnx</code> to the ORT Mobile <code>.ort</code> format and writes the <code>required_operators</code> config next to it, preserving the metadata. <code>"fixed"</code> optimizes at conversion; <code>"runtime"</code> lets the device optimize after NNAPI/CoreML partitioning. <code>[mobile]</code> extra.</td>
+</tr>
+<tr>
+<td><code>OrtExport</code></td>
+<td>What <code>export_ort</code> returns: <code>model</code> (the <code>.ort</code>) and <code>operators_config</code>.</td>
+</tr>
+<tr>
+<td><code>OrtOptimizationStyle</code></td>
+<td><code>Literal["fixed", "runtime"]</code>.</td>
+</tr>
+<tr>
+<td><code>benchmark_model(model, images, *, task=None, runs=50, warmup=5, session_runs=5, providers=None)</code></td>
+<td>Measures one model variant through its own task: file size, task creation time (<code>session_ms</code>: median of <code>session_runs</code> builds, after an untimed priming one) and p50/p95 of each <code>predict()</code> stage. Images are decoded once before measuring, so <code>load</code> reflects in-memory arrays. No extra needed.</td>
+</tr>
+<tr>
+<td><code>BenchmarkReport</code></td>
+<td>What <code>benchmark_model</code> returns: <code>model</code>, <code>size_bytes</code>, <code>session_ms</code>, <code>stages</code>, <code>total</code>, <code>runs</code>, <code>providers</code> and <code>ort_version</code>.</td>
+</tr>
+<tr>
+<td><code>StageStats</code></td>
+<td><code>p50</code> and <code>p95</code> percentiles, in milliseconds.</td>
 </tr>
 </tbody>
 </table>

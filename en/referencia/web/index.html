@@ -367,6 +367,8 @@
       
         
       
+        
+      
     
     
       
@@ -622,6 +624,27 @@
   
   <span class="md-ellipsis">
     Half precision (FP16)
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guia/mobile/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    Native mobile (.ort)
   </span>
   
 
@@ -1382,6 +1405,10 @@ browser only loads the resulting <code>.onnx</code>. See
 pipeline: <code>letterbox</code>, <code>resize</code>, <code>normalize</code>, <code>toCHW</code>, <code>toTensor</code>,
 <code>toFloat32</code>/<code>toFloat32Tensor</code>, <code>fromCv2</code>/<code>toCv2</code>, <code>softmax</code>, <code>topK</code>, <code>nms</code>,
 <code>batchedNms</code>, <code>decodeYolo</code>, <code>decodeYoloAnchors</code> and <code>decodeYoloSeg</code>.</p>
+<p><code>loadOrtRuntime()</code> loads <code>onnxruntime-web</code> on demand and returns the module
+(type <code>OrtRuntime</code>). The tasks already await it; call it yourself before
+<code>toFloat32Tensor</code> without a session, or early to start the download. See
+<a href="../../guia/desempenho/#loading-the-runtime-stays-out-of-the-pages-first-load">Loading</a>.</p>
 <h3 id="the-fast-path-the-tasks-take">The fast path the tasks take</h3>
 <p>The primitives above allocate and walk the whole buffer on every call — the
 right shape for a library, the wrong shape for a video loop. The built-in tasks

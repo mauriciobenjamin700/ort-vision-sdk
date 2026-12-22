@@ -473,6 +473,8 @@
       
         
       
+        
+      
     
     
       
@@ -728,6 +730,27 @@
   
   <span class="md-ellipsis">
     Half precision (FP16)
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guia/mobile/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    Native mobile (.ort)
   </span>
   
 
@@ -1032,6 +1055,7 @@ pip<span class="w"> </span>install<span class="w"> </span><span class="s2">"ort-
 pip<span class="w"> </span>install<span class="w"> </span><span class="s2">"ort-vision-sdk[opencv]"</span><span class="w">  </span><span class="c1"># adds the OpenCV image backend</span>
 pip<span class="w"> </span>install<span class="w"> </span><span class="s2">"ort-vision-sdk[compose]"</span><span class="w"> </span><span class="c1"># adds onnx, to fuse models into one pipeline</span>
 pip<span class="w"> </span>install<span class="w"> </span><span class="s2">"ort-vision-sdk[quantize]"</span><span class="w"> </span><span class="c1"># adds onnx, to quantize models to INT8</span>
+pip<span class="w"> </span>install<span class="w"> </span><span class="s2">"ort-vision-sdk[mobile]"</span><span class="w">  </span><span class="c1"># adds onnx, to convert models to FP16 and to .ort</span>
 pip<span class="w"> </span>install<span class="w"> </span><span class="s2">"ort-vision-sdk[dev]"</span><span class="w">     </span><span class="c1"># ruff, mypy, pytest, build, twine</span>
 </code></pre></div>
 <p>Base dependencies: <code>onnxruntime&gt;=1.17.0</code>, <code>numpy&gt;=1.24.0</code>, <code>pillow&gt;=10.0.0</code>.</p>
@@ -1059,6 +1083,11 @@ pip<span class="w"> </span>install<span class="w"> </span><span class="s2">"ort-
 <td><code>compose</code></td>
 <td><code>onnx</code></td>
 <td>Fusing a detector plus a classifier into one <code>.onnx</code> — see <a href="../guia/pipeline/">Fused pipelines</a>.</td>
+</tr>
+<tr>
+<td><code>mobile</code></td>
+<td><code>onnx</code></td>
+<td>Converting models to FP16 with <code>convert_to_fp16</code> and to <code>.ort</code> (ORT Mobile) with <code>export_ort</code> — build time only.</td>
 </tr>
 <tr>
 <td><code>dev</code></td>

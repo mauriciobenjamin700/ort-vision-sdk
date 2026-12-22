@@ -369,6 +369,8 @@
       
         
       
+        
+      
     
     
       
@@ -656,6 +658,15 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#carregamento-o-runtime-fica-fora-da-abertura-da-pagina" class="md-nav__link">
+    <span class="md-ellipsis">
+      Carregamento: o runtime fica fora da abertura da página
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#criacao-otimize-o-grafo-uma-vez-no-build" class="md-nav__link">
     <span class="md-ellipsis">
       Criação: otimize o grafo uma vez, no build
@@ -820,6 +831,27 @@
   
   <span class="md-ellipsis">
     Meia precisão (FP16)
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../mobile/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    Mobile nativo (.ort)
   </span>
   
 
@@ -1063,6 +1095,15 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#carregamento-o-runtime-fica-fora-da-abertura-da-pagina" class="md-nav__link">
+    <span class="md-ellipsis">
+      Carregamento: o runtime fica fora da abertura da página
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#criacao-otimize-o-grafo-uma-vez-no-build" class="md-nav__link">
     <span class="md-ellipsis">
       Criação: otimize o grafo uma vez, no build
@@ -1292,6 +1333,47 @@ gzip). Se o seu app roda só em WASM, aponte o import para ele. No Vite, em
 </code></pre></div>
 <p>O SDK também passa a usar esse build, porque ele importa <code>onnxruntime-web</code>. Peça
 <code>providers: ["wasm"]</code> nas tarefas: o build só WASM não tem WebGPU para oferecer.</p>
+<h2 id="carregamento-o-runtime-fica-fora-da-abertura-da-pagina">Carregamento: o runtime fica fora da abertura da página</h2>
+<p>O SDK não importa o <code>onnxruntime-web</code> estaticamente: o módulo é baixado na
+primeira criação de sessão. Antes, importar uma tarefa (<code>Classifier</code>,
+<code>Detector</code>…) de um módulo que a página carrega na abertura — ou de um barrel que
+re-exporta uma — colocava o JavaScript do ONNX Runtime no chunk inicial, mesmo
+que nenhum modelo rodasse naquela tela. Medido com um app de uma linha
+(<code>import { Classifier }</code>, esbuild com <code>--splitting</code>, brotli):</p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>Chunk inicial</th>
+<th>Chunk sob demanda</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>web-v0.13.0</code></td>
+<td>98,2 kB</td>
+<td>—</td>
+</tr>
+<tr>
+<td>Agora</td>
+<td><strong>8,8 kB</strong></td>
+<td>90,2 kB (ONNX Runtime)</td>
+</tr>
+</tbody>
+</table>
+<p>Você não muda nada. Para começar o download antes — por exemplo, enquanto o
+usuário ainda está na tela anterior à câmera — chame <code>loadOrtRuntime()</code>:</p>
+<div class="highlight"><pre><span></span><code><span class="k">import</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">loadOrtRuntime</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="kr">from</span><span class="w"> </span><span class="s2">"@mauriciobenjamin700/ort-vision-sdk-web"</span><span class="p">;</span>
+
+<span class="ow">void</span><span class="w"> </span><span class="nx">loadOrtRuntime</span><span class="p">();</span>
+</code></pre></div>
+<div class="admonition note">
+<p class="admonition-title">Monta tensor sem criar sessão? Carregue o runtime antes</p>
+<p><code>toFloat32Tensor</code> é síncrono e precisa do runtime já carregado. Dentro das
+tarefas isso é sempre verdade, porque toda sessão passa por
+<code>OrtSession.create</code>. Fora delas, <code>await loadOrtRuntime()</code> antes da primeira
+chamada; sem isso ela lança <code>OrtVisionError</code>.</p>
+</div>
 <h2 id="criacao-otimize-o-grafo-uma-vez-no-build">Criação: otimize o grafo uma vez, no build</h2>
 <p>Toda sessão do ONNX Runtime roda o <strong>otimizador de grafo</strong> antes de inferir:
 dobra constantes, funde operadores, remove nós redundantes. É a maior parte do

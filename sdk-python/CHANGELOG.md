@@ -12,7 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **`convert_to_fp16(model, output)`** and the **`[mobile]`** extra. Writes a
   float16 copy of a model whose inputs and outputs stay float32, so every task
   and the web SDK run it unchanged; the metadata is preserved. Build-time only:
-  the extra adds `onnx`.
+  the extra adds `onnx`. A source that is already FP16 raises `ValueError`.
 - **`export_ort(model, output, *, style="fixed")`**, with **`OrtExport`** and
   **`OrtOptimizationStyle`**. Converts an `.onnx` model to the `.ort` format
   ORT Mobile loads, through ONNX Runtime's own converter, and writes the
@@ -30,6 +30,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   p50/p95 of each `predict()` stage and of their sum, with the providers and
   `onnxruntime` version used. Images are decoded once up front, so `load`
   reflects in-memory arrays. Works with the base install.
+
+### Fixed
+
+- **`quantize_model` refuses an FP16 source** with a `ValueError` instead of
+  writing a model ONNX Runtime cannot load. An Ultralytics `half=True` export
+  keeps float32 inputs, so the input type check did not catch it.
 
 ## [0.12.1] - 2026-11-20
 

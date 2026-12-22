@@ -158,9 +158,9 @@ it. See [Fused pipelines](../guia/pipeline.md).
 | --- | --- |
 | `optimize_model(model, output, level="extended")` | Writes a copy of the model with its graph already optimized by ORT and marked in its metadata. The web SDK loads a marked file without optimizing it again. See [Optimizing creation and inference](../guia/desempenho.md). |
 | `GRAPH_OPTIMIZATION_KEY` | The mark's metadata key (`"ort_vision_sdk.graph_optimization"`). |
-| `quantize_model(model, output, calibration, task=None, per_channel=True)` | Writes an INT8 (QDQ) copy of the model, calibrated with the task's own preprocessing. `[quantize]` extra. |
+| `quantize_model(model, output, calibration, task=None, per_channel=True)` | Writes an INT8 (QDQ) copy of the model, calibrated with the task's own preprocessing. Refuses an FP16 source. `[quantize]` extra. |
 | `QUANTIZATION_KEY` | Metadata key `quantize_model` writes (`"ort_vision_sdk.quantization"`); the web SDK runs a marked model on WASM. |
-| `convert_to_fp16(model, output)` | Writes an FP16 copy of the model, keeping float32 inputs and outputs and the metadata. `[mobile]` extra. |
+| `convert_to_fp16(model, output)` | Writes an FP16 copy of the model, keeping float32 inputs and outputs and the metadata. Refuses a source that is already FP16. `[mobile]` extra. |
 | `export_ort(model, output, *, style="fixed")` | Converts an `.onnx` to the ORT Mobile `.ort` format and writes the `required_operators` config next to it, preserving the metadata. `"fixed"` optimizes at conversion; `"runtime"` lets the device optimize after NNAPI/CoreML partitioning. `[mobile]` extra. |
 | `OrtExport` | What `export_ort` returns: `model` (the `.ort`) and `operators_config`. |
 | `OrtOptimizationStyle` | `Literal["fixed", "runtime"]`. |

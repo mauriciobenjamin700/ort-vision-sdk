@@ -294,7 +294,7 @@ optimize_model("yolov8n.onnx", "yolov8n.opt.onnx")
 
 ### INT8 quantization
 
-`quantize_model()` (the `[quantize]` extra) writes a static INT8 copy, calibrated with the same preprocessing `predict()` uses. On a YOLO11n-seg: 11.7 MB → 3.5 MB, and a full Python `predict()` 37.5 ms → 16.8 ms. Validate accuracy on your own data before shipping.
+`quantize_model()` (the `[quantize]` extra) writes a static INT8 copy, calibrated with the same preprocessing `predict()` uses. On a YOLO11n-seg: 11.7 MB → 3.5 MB, and a full Python `predict()` 37.5 ms → 16.8 ms. Validate accuracy on your own data before shipping. It starts from an FP32 export: an FP16 one raises `ValueError`.
 
 ```python
 from pathlib import Path
@@ -306,7 +306,7 @@ quantize_model("yolov8n-seg.onnx", "yolov8n-seg.int8.onnx", sorted(Path("calibra
 
 ### FP16 conversion
 
-`convert_to_fp16()` (the `[mobile]` extra) writes a float16 copy that keeps float32 inputs and outputs, so tasks run it unchanged. Measure latency and validate accuracy on the target device before shipping.
+`convert_to_fp16()` (the `[mobile]` extra) writes a float16 copy that keeps float32 inputs and outputs, so tasks run it unchanged. A source that is already FP16 raises `ValueError`. Measure latency and validate accuracy on the target device before shipping.
 
 ```python
 from ort_vision_sdk import convert_to_fp16

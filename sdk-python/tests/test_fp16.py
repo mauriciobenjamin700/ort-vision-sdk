@@ -110,6 +110,16 @@ def test_missing_onnx_raises_import_error(
         convert_to_fp16(MODELS / "tiny_classifier.onnx", tmp_path / "fp16.onnx")
 
 
+def test_refuses_an_fp16_source_with_float32_io(tmp_path: Path) -> None:
+    source = convert_to_fp16(_weighted_model(tmp_path / "weighted.onnx"), tmp_path / "half.onnx")
+    output = tmp_path / "nested" / "out.onnx"
+
+    with pytest.raises(ValueError, match=r"half\.onnx is already FP16"):
+        convert_to_fp16(source, output)
+
+    assert not output.parent.exists()
+
+
 def test_missing_model_raises(tmp_path: Path) -> None:
     with pytest.raises(FileNotFoundError):
         convert_to_fp16(tmp_path / "absent.onnx", tmp_path / "fp16.onnx")

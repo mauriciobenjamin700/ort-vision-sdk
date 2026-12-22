@@ -20,6 +20,29 @@ from __future__ import annotations
 from pathlib import Path
 
 
+def _is_fp16(model: Path) -> bool:
+    """Tell whether a model is already in half precision.
+
+    An export with ``half=True`` may keep float32 inputs and outputs, so the
+    initializers are checked as well as the graph's edges. Weights stored in
+    external files are not read.
+
+    Args:
+        model (Path): The ``.onnx`` file. ``onnx`` must be installed.
+
+    Returns:
+        bool: ``True`` if any initializer, graph input or graph output is
+        float16.
+    """
+    import onnx
+
+    graph = onnx.load(str(model), load_external_data=False).graph
+    half = onnx.TensorProto.FLOAT16
+    return any(tensor.data_type == half for tensor in graph.initializer) or any(
+        value.type.tensor_type.elem_type == half for value in [*graph.input, *graph.output]
+    )
+
+
 def convert_to_fp16(model: str | Path, output: str | Path) -> Path:
     """Write a float16 copy of a model with float32 inputs and outputs.
 
@@ -38,6 +61,7 @@ def convert_to_fp16(model: str | Path, output: str | Path) -> Path:
     Raises:
         FileNotFoundError: If ``model`` does not exist.
         ImportError: If the ``[mobile]`` extra is not installed.
+        ValueError: If ``model`` is already FP16. Nothing is written.
     """
     source = Path(model)
     if not source.is_file():
@@ -50,6 +74,9 @@ def convert_to_fp16(model: str | Path, output: str | Path) -> Path:
             "convert_to_fp16 needs ONNX Runtime's float16 converter, which imports onnx. "
             'Install it with: pip install "ort-vision-sdk[mobile]"'
         ) from exc
+
+    if _is_fp16(source):
+        raise ValueError(f"{source.name} is already FP16; convert_to_fp16 needs an FP32 export.")
 
     destination = Path(output)
     destination.parent.mkdir(parents=True, exist_ok=True)

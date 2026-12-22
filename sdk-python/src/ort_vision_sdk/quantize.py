@@ -38,6 +38,7 @@ from typing import TYPE_CHECKING
 
 import numpy as np
 
+from ort_vision_sdk.fp16 import _is_fp16
 from ort_vision_sdk.io.image import ImageInput, load_image
 from ort_vision_sdk.optimize import _metadata_entry
 from ort_vision_sdk.tasks import Classifier, TaskName, build_task
@@ -111,8 +112,9 @@ def quantize_model(
         FileNotFoundError: If ``model`` does not exist.
         ImportError: If the ``[quantize]`` extra is not installed.
         ValueError: If the task cannot be determined or is not one of
-            ``"detect"``, ``"segment"``, ``"classify"``; if the model's input
-            is not float32; or if ``calibration`` yields no images.
+            ``"detect"``, ``"segment"``, ``"classify"``; if the model is
+            already FP16 (float16 weights, inputs or outputs) or its input is
+            not float32; or if ``calibration`` yields no images.
     """
     source = Path(model)
     if not source.is_file():
@@ -129,6 +131,9 @@ def quantize_model(
             "quantize_model needs ONNX Runtime's quantization tooling, which imports onnx. "
             'Install it with: pip install "ort-vision-sdk[quantize]"'
         ) from exc
+
+    if _is_fp16(source):
+        raise ValueError(f"{source.name} is already FP16; quantize_model needs a float32 export.")
 
     preprocess, input_name = _task_preprocess(source, task)
     feeds = [preprocess(load_image(image)) for image in calibration]

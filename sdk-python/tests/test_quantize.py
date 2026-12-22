@@ -226,6 +226,26 @@ def test_refuses_a_half_precision_model(tmp_path: Path) -> None:
         quantize_model(MODELS / "tiny_classifier_fp16.onnx", tmp_path / "q.onnx", _images())
 
 
+def test_refuses_float16_weights_behind_float32_io(tmp_path: Path) -> None:
+    onnx = pytest.importorskip("onnx")
+    source = _conv_classifier(tmp_path / "half.onnx")
+    model = onnx.load(str(source))
+    weights = onnx.numpy_helper.to_array(model.graph.initializer[0]).astype(np.float16)
+    model.graph.initializer[0].CopyFrom(onnx.numpy_helper.from_array(weights, "w"))
+    model.graph.node.insert(
+        0, onnx.helper.make_node("Cast", ["w"], ["w32"], to=onnx.TensorProto.FLOAT)
+    )
+    model.graph.node[1].input[1] = "w32"
+    onnx.save(model, str(source))
+    ort.InferenceSession(str(source), providers=["CPUExecutionProvider"])
+    output = tmp_path / "q.onnx"
+
+    with pytest.raises(ValueError, match=r"half\.onnx is already FP16.*float32 export"):
+        quantize_model(source, output, _images())
+
+    assert not output.exists()
+
+
 def test_refuses_an_empty_calibration_set(tmp_path: Path) -> None:
     with pytest.raises(ValueError, match="no images"):
         quantize_model(MODELS / "tiny_detector.onnx", tmp_path / "q.onnx", [])

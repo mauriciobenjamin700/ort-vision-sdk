@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -13,11 +14,13 @@ import ort_vision_sdk.benchmark
 from ort_vision_sdk import (
     STAGES,
     BenchmarkReport,
+    Segmenter,
     StageStats,
     benchmark_model,
     convert_to_fp16,
     export_ort,
 )
+from ort_vision_sdk.tasks.factory import TaskName, build_task
 
 MODELS = Path(__file__).parent / "fixtures" / "models"
 
@@ -70,29 +73,113 @@ def test_task_inferred_and_explicit(square_image: np.ndarray) -> None:
     assert report.runs == 1
 
 
+def _fake_task(predict: Callable[[np.ndarray], list[SimpleNamespace]]) -> SimpleNamespace:
+    """A stand-in task exposing only what ``benchmark_model`` reads."""
+    raw = SimpleNamespace(get_providers=lambda: ["CPUExecutionProvider"])
+    return SimpleNamespace(predict=predict, session=SimpleNamespace(raw=raw))
+
+
 def test_warmup_is_discarded_and_images_cycle(monkeypatch: pytest.MonkeyPatch) -> None:
     images = [np.full((2, 2, 3), value, dtype=np.uint8) for value in (1, 2)]
+    costs = [(1000.0, 1000.0, 1000.0, 1000.0)] * 2 + [
+        (10.0, 0.0, 0.0, 1.0),
+        (0.0, 20.0, 0.0, 1.0),
+        (0.0, 0.0, 30.0, 1.0),
+    ]
     seen: list[int] = []
 
     def predict(image: np.ndarray) -> list[SimpleNamespace]:
         seen.append(int(image[0, 0, 0]))
-        cost = 1000.0 if len(seen) <= 2 else float(len(seen) - 2)
-        return [SimpleNamespace(speed={stage: cost for stage in STAGES})]
+        return [SimpleNamespace(speed=dict(zip(STAGES, costs[len(seen) - 1], strict=True)))]
 
-    raw = SimpleNamespace(get_providers=lambda: ["CPUExecutionProvider"])
-    task = SimpleNamespace(predict=predict, session=SimpleNamespace(raw=raw))
+    task = _fake_task(predict)
     monkeypatch.setattr(ort_vision_sdk.benchmark, "build_task", lambda *args, **kwargs: task)
 
-    report = benchmark_model(MODELS / "tiny_detector.onnx", images, runs=3, warmup=2)
+    report = benchmark_model(
+        MODELS / "tiny_detector.onnx", images, task="detect", runs=3, warmup=2
+    )
 
     assert seen == [1, 2, 1, 2, 1]
-    assert report.stages["inference"] == StageStats(p50=2.0, p95=pytest.approx(2.9))
-    assert report.total == StageStats(p50=8.0, p95=pytest.approx(11.6))
+    assert report.stages["inference"] == StageStats(p50=0.0, p95=pytest.approx(27.0))
+    assert report.total == StageStats(p50=21.0, p95=pytest.approx(30.0))
+
+
+def test_session_ms_is_the_median_of_builds_after_priming(
+    monkeypatch: pytest.MonkeyPatch, square_image: np.ndarray
+) -> None:
+    clock = [0.0]
+    costs = iter([1000.0, 1.0, 2.0, 9.0, 3.0, 50.0])
+    built: list[SimpleNamespace] = []
+    used: list[int] = []
+
+    def build(*args: object, **kwargs: object) -> SimpleNamespace:
+        clock[0] += next(costs) / 1000.0
+        index = len(built)
+
+        def predict(image: np.ndarray) -> list[SimpleNamespace]:
+            used.append(index)
+            return [SimpleNamespace(speed=dict.fromkeys(STAGES, 1.0))]
+
+        built.append(_fake_task(predict))
+        return built[-1]
+
+    monkeypatch.setattr(ort_vision_sdk.benchmark, "build_task", build)
+    monkeypatch.setattr(
+        ort_vision_sdk.benchmark, "time", SimpleNamespace(perf_counter=lambda: clock[0])
+    )
+
+    report = benchmark_model(
+        MODELS / "tiny_detector.onnx", [square_image], task="detect", runs=2, warmup=0
+    )
+
+    assert len(built) == 6
+    assert report.session_ms == pytest.approx(3.0)
+    assert used == [5, 5]
 
 
 @pytest.mark.parametrize(
-    ("count", "runs", "warmup", "message"),
-    [(0, 1, 0, "images"), (1, 0, 0, "runs"), (1, 1, -1, "warmup")],
+    ("filename", "name"),
+    [("tiny_detector.onnx", "detect"), ("tiny_classifier.onnx", "classify")],
+)
+def test_inferred_task_is_passed_explicitly_to_timed_builds(
+    monkeypatch: pytest.MonkeyPatch,
+    square_image: np.ndarray,
+    filename: str,
+    name: str,
+) -> None:
+    received: list[str | None] = []
+
+    def build(model: Path, task: TaskName | None = None, **kwargs: object) -> object:
+        received.append(task)
+        return build_task(model, task)
+
+    monkeypatch.setattr(ort_vision_sdk.benchmark, "build_task", build)
+
+    benchmark_model(MODELS / filename, [square_image], runs=1, warmup=0, session_runs=2)
+
+    assert received == [None, name, name]
+
+
+def test_segmenter_task_name_is_resolved(monkeypatch: pytest.MonkeyPatch) -> None:
+    segmenter = object.__new__(Segmenter)
+
+    assert ort_vision_sdk.benchmark._task_name(segmenter) == "segment"
+
+
+@pytest.mark.parametrize("single", ["a.jpg", b"bytes", Path("a.jpg")])
+def test_rejects_a_single_image(tmp_path: Path, single: object) -> None:
+    with pytest.raises(ValueError, match="sequence of images"):
+        benchmark_model(tmp_path / "missing.onnx", single)  # type: ignore[arg-type]
+
+
+@pytest.mark.parametrize(
+    ("count", "runs", "warmup", "session_runs", "message"),
+    [
+        (0, 1, 0, 1, "images"),
+        (1, 0, 0, 1, "runs"),
+        (1, 1, -1, 1, "warmup"),
+        (1, 1, 0, 0, "session_runs"),
+    ],
 )
 def test_rejects_bad_args(
     tmp_path: Path,
@@ -100,10 +187,13 @@ def test_rejects_bad_args(
     count: int,
     runs: int,
     warmup: int,
+    session_runs: int,
     message: str,
 ) -> None:
     images = [square_image] * count
 
     for model in (MODELS / "tiny_detector.onnx", tmp_path / "missing.onnx"):
         with pytest.raises(ValueError, match=message):
-            benchmark_model(model, images, runs=runs, warmup=warmup)
+            benchmark_model(
+                model, images, runs=runs, warmup=warmup, session_runs=session_runs
+            )

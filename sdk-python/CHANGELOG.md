@@ -25,7 +25,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   Needs the `[mobile]` extra.
 - **`benchmark_model(model, images, ...)`**, with **`BenchmarkReport`** and
   **`StageStats`**. Measures one model variant (`.onnx` or `.ort`, FP32, FP16
-  or INT8) through the task that runs it: file size, task creation time, and
+  or INT8) through the task that runs it: file size, task creation time (the
+  median of `session_runs` builds, after an untimed priming one), and
   p50/p95 of each `predict()` stage and of their sum, with the providers and
   `onnxruntime` version used. Images are decoded once up front, so `load`
   reflects in-memory arrays. Works with the base install.

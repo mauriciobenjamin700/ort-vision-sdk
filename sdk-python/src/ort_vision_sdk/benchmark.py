@@ -29,7 +29,10 @@ from ort_vision_sdk.core.providers import ProviderSpec
 from ort_vision_sdk.core.session import OrtSession
 from ort_vision_sdk.core.timing import STAGES, Stage
 from ort_vision_sdk.io.image import ImageInput, load_image
+from ort_vision_sdk.tasks.classifier import Classifier
+from ort_vision_sdk.tasks.detector import Detector
 from ort_vision_sdk.tasks.factory import TaskName, build_task
+from ort_vision_sdk.tasks.segmenter import Segmenter
 
 
 @dataclass(frozen=True)
@@ -53,7 +56,8 @@ class BenchmarkReport:
         model (Path): The file that was measured.
         size_bytes (int): Size of that file. External data files are not
             counted.
-        session_ms (float): Wall time of building the task, session included.
+        session_ms (float): Median wall time of building the task, session
+            included, once the process is warmed up.
         stages (dict[Stage, StageStats]): Percentiles of each ``predict()``
             stage.
         total (StageStats): Percentiles of the per-run sum of the stages.
@@ -79,6 +83,7 @@ def benchmark_model(
     task: TaskName | None = None,
     runs: int = 50,
     warmup: int = 5,
+    session_runs: int = 5,
     providers: list[ProviderSpec] | None = None,
 ) -> BenchmarkReport:
     """Time a model variant through the task that runs it.
@@ -87,9 +92,12 @@ def benchmark_model(
     the ``load`` stage reflects handing over an in-memory array, not reading or
     decoding a file.
 
-    With ``task=None``, ``session_ms`` also includes the extra session opened to
-    read the task from the metadata; pass ``task`` to time a single session
-    creation.
+    ``session_ms`` is the median of ``session_runs`` task constructions. One
+    untimed construction comes first, so ONNX Runtime's one-time process
+    initialization is not charged to whichever variant is measured first, and
+    so that with ``task=None`` the task is read from the metadata once, outside
+    the timed region: every timed construction creates exactly one session. It
+    is therefore a warmed-up figure, not the cold start of an application.
 
     Args:
         model (str | Path): The ``.onnx`` or ``.ort`` file.
@@ -99,6 +107,8 @@ def benchmark_model(
             reads the ``task`` key from the model's metadata.
         runs (int): Measured ``predict()`` calls.
         warmup (int): Calls made before measuring, and discarded.
+        session_runs (int): Timed task constructions behind ``session_ms``. The
+            last one built is the one whose ``predict()`` is measured.
         providers (list[ProviderSpec] | None): Execution providers. ``None``
             (default) means ``["cpu"]``.
 
@@ -106,24 +116,44 @@ def benchmark_model(
         BenchmarkReport: Size, session creation time and latency percentiles.
 
     Raises:
-        ValueError: If ``images`` is empty, ``runs`` is below 1, ``warmup`` is
-            negative, or the task cannot be determined.
+        ValueError: If ``images`` is empty or is a single path or bytes object,
+            ``runs`` or ``session_runs`` is below 1, ``warmup`` is negative, or
+            the task cannot be determined.
         ImageLoadError: If an image cannot be decoded.
-        ModelLoadError: If the task cannot load the model.
+        ModelLoadError: If ``task`` is given and the model cannot be loaded.
+        onnxruntime.capi.onnxruntime_pybind11_state.NoSuchFile: If ``task`` is
+            ``None`` and the model does not exist. The metadata read fails
+            first, with ONNX Runtime's own exception; a corrupt file raises its
+            own in the same way.
     """
+    if isinstance(images, (str, bytes, Path)):
+        raise ValueError("images must be a sequence of images, not a single path or bytes.")
     if len(images) == 0:
         raise ValueError("images must contain at least one image.")
     if runs < 1:
         raise ValueError(f"runs must be at least 1, got {runs}.")
     if warmup < 0:
         raise ValueError(f"warmup must be 0 or more, got {warmup}.")
+    if session_runs < 1:
+        raise ValueError(f"session_runs must be at least 1, got {session_runs}.")
 
     import onnxruntime
 
     path = Path(model)
-    started = time.perf_counter()
-    runner = build_task(path, task, providers=providers)
-    session_ms = (time.perf_counter() - started) * 1000.0
+    resolved = task
+    priming = build_task(path, resolved, providers=providers)
+    if resolved is None:
+        resolved = _task_name(priming)
+    del priming
+
+    builds: list[float] = []
+    runner: Detector | Segmenter | Classifier | None = None
+    for _ in range(session_runs):
+        runner = None
+        started = time.perf_counter()
+        runner = build_task(path, resolved, providers=providers)
+        builds.append((time.perf_counter() - started) * 1000.0)
+    assert runner is not None
 
     decoded = [load_image(image) for image in images]
     for index in range(warmup):
@@ -133,13 +163,29 @@ def benchmark_model(
     return BenchmarkReport(
         model=path,
         size_bytes=path.stat().st_size,
-        session_ms=session_ms,
+        session_ms=float(np.median(builds)),
         stages={stage: _stats([speed[stage] for speed in speeds]) for stage in STAGES},
         total=_stats([sum(speed[stage] for stage in STAGES) for speed in speeds]),
         runs=runs,
         providers=list(cast(OrtSession, runner.session).raw.get_providers()),
         ort_version=onnxruntime.__version__,
     )
+
+
+def _task_name(runner: Detector | Segmenter | Classifier) -> TaskName:
+    """Name the task an already built runner performs.
+
+    Args:
+        runner (Detector | Segmenter | Classifier): Task built by ``build_task``.
+
+    Returns:
+        TaskName: The name ``build_task`` accepts to build the same class.
+    """
+    if isinstance(runner, Classifier):
+        return "classify"
+    if isinstance(runner, Segmenter):
+        return "segment"
+    return "detect"
 
 
 def _stats(values: list[float]) -> StageStats:

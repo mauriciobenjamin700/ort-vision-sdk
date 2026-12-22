@@ -164,7 +164,7 @@ it. See [Fused pipelines](../guia/pipeline.md).
 | `export_ort(model, output, *, style="fixed")` | Converts an `.onnx` to the ORT Mobile `.ort` format and writes the `required_operators` config next to it, preserving the metadata. `"fixed"` optimizes at conversion; `"runtime"` lets the device optimize after NNAPI/CoreML partitioning. `[mobile]` extra. |
 | `OrtExport` | What `export_ort` returns: `model` (the `.ort`) and `operators_config`. |
 | `OrtOptimizationStyle` | `Literal["fixed", "runtime"]`. |
-| `benchmark_model(model, images, *, task=None, runs=50, warmup=5, providers=None)` | Measures one model variant through its own task: file size, task creation time and p50/p95 of each `predict()` stage. Images are decoded once before measuring, so `load` reflects in-memory arrays. No extra needed. |
+| `benchmark_model(model, images, *, task=None, runs=50, warmup=5, session_runs=5, providers=None)` | Measures one model variant through its own task: file size, task creation time (`session_ms`: median of `session_runs` builds, after an untimed priming one) and p50/p95 of each `predict()` stage. Images are decoded once before measuring, so `load` reflects in-memory arrays. No extra needed. |
 | `BenchmarkReport` | What `benchmark_model` returns: `model`, `size_bytes`, `session_ms`, `stages`, `total`, `runs`, `providers` and `ort_version`. |
 | `StageStats` | `p50` and `p95` percentiles, in milliseconds. |
 

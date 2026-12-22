@@ -327,13 +327,13 @@ print(exported.model, exported.operators_config)
 
 ### Comparing model variants
 
-`benchmark_model()` measures one file through the task that runs it: size, task creation time and p50/p95 of each `predict()` stage. Images are decoded once up front, so `load` reflects in-memory arrays. A desktop number is a reference, not the answer for a phone: measure on the target device too.
+`benchmark_model()` measures one file through the task that runs it: size, task creation time (`session_ms`, the median of `session_runs` builds after an untimed priming one) and p50/p95 of each `predict()` stage. Images are decoded once up front, so `load` reflects in-memory arrays. A desktop number is a reference, not the answer for a phone: measure on the target device too.
 
 ```python
 from ort_vision_sdk import benchmark_model
 
 for variant in ("yolov8n.onnx", "yolov8n.fp16.onnx", "mobile/yolov8n.ort"):
-    report = benchmark_model(variant, ["sample.jpg"], task="detect", runs=50, warmup=5)
+    report = benchmark_model(variant, ["sample.jpg"], task="detect", runs=50, warmup=5, session_runs=5)
     print(variant, report.size_bytes, report.session_ms, report.total.p50, report.total.p95)
 ```
 

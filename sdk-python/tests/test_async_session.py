@@ -168,3 +168,55 @@ class TestTaskAsyncSurface:
         ort_async_sig = inspect.signature(cls.ort_async_predict)
         assert sync_sig.parameters == async_sig.parameters
         assert sync_sig.parameters == ort_async_sig.parameters
+
+
+_TEARDOWN_SCRIPT = """
+import asyncio
+import sys
+
+import numpy as np
+
+from ort_vision_sdk import Classifier
+
+IMAGE = np.zeros((32, 32, 3), dtype=np.uint8)
+
+
+async def once() -> None:
+    classifier = Classifier(sys.argv[1], providers=["cpu"])
+    await classifier.ort_async_predict(IMAGE)
+
+
+for _ in range(int(sys.argv[2])):
+    asyncio.run(once())
+print("ok")
+"""
+
+
+def test_ort_async_run_survives_dropping_the_session_right_after_await(tmp_path: Any) -> None:
+    """Regression: dropping the session right after ``await`` used to deadlock.
+
+    ORT invokes the ``run_async`` callback on a pool thread. Waking the loop
+    from there releases the GIL inside the self-pipe ``send()``, so the loop
+    could resume the awaiting coroutine, drop the last reference and run the
+    ``InferenceSession`` destructor — which joins the pool while holding the
+    GIL — before the pool thread got the GIL back to leave the callback.
+    Before the fix this hung within a few iterations on a loaded machine.
+    """
+    import subprocess
+    import sys
+    from pathlib import Path
+
+    script = tmp_path / "teardown.py"
+    script.write_text(_TEARDOWN_SCRIPT)
+    model = Path(__file__).parent / "fixtures" / "models" / "tiny_classifier.onnx"
+    src = Path(__file__).resolve().parents[1] / "src"
+    result = subprocess.run(
+        [sys.executable, str(script), str(model), "300"],
+        capture_output=True,
+        text=True,
+        timeout=60,
+        env={"PYTHONPATH": str(src), "PATH": ""},
+        check=False,
+    )
+    assert result.returncode == 0, result.stderr[-2000:]
+    assert result.stdout.strip() == "ok"

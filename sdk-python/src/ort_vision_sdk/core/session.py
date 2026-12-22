@@ -59,6 +59,22 @@ def _warn_on_dropped_providers(
     )
 
 
+class _CallbackDelivery:
+    """What a ``run_async`` callback hands back to the event loop.
+
+    Attributes:
+        outputs: Output arrays delivered by ONNX Runtime.
+        error: Error message ONNX Runtime passed, empty or ``None`` on success.
+        returned: Set by the callback as its final statement.
+    """
+
+    def __init__(self) -> None:
+        """Start with nothing delivered."""
+        self.outputs: list[np.ndarray] = []
+        self.error: str | None = None
+        self.returned: bool = False
+
+
 class OrtSession:
     """Wrap an ONNX Runtime ``InferenceSession`` with convenient metadata access.
 
@@ -316,20 +332,45 @@ class OrtSession:
         loop = asyncio.get_running_loop()
         future: asyncio.Future[list[np.ndarray]] = loop.create_future()
         fetch = output_names if output_names is not None else self._output_names
+        delivery = _CallbackDelivery()
+
+        def _settle() -> None:
+            """Resolve the future once the ORT thread has left the callback.
+
+            Runs on the event loop. Until the callback has flagged that it is
+            done, it re-queues itself: each turn of the loop selects with a
+            zero timeout, which releases the GIL so the ORT thread can finish.
+            """
+            if not delivery.returned:
+                loop.call_soon(_settle)
+                return
+            if future.done():
+                return
+            if delivery.error:
+                future.set_exception(InferenceError(f"Inference failed: {delivery.error}"))
+            else:
+                future.set_result(delivery.outputs)
 
         def _callback(
             outputs: list[np.ndarray],
             user_data: object,
             error: str | None,
         ) -> None:
-            if future.done():
-                return
-            if error:
-                loop.call_soon_threadsafe(
-                    future.set_exception, InferenceError(f"Inference failed: {error}")
-                )
-            else:
-                loop.call_soon_threadsafe(future.set_result, outputs)
+            """Hand the result to the loop, then flag the callback as finished.
+
+            ``call_soon_threadsafe`` wakes the loop with a ``send()`` on its
+            self-pipe, which releases the GIL. Resolving the future from that
+            wake-up let the awaiting coroutine drop the last reference to the
+            session while this ORT thread still had Python left to run; the
+            ``InferenceSession`` destructor then joined the pool holding the
+            GIL and both threads waited forever. Setting ``returned`` as the
+            last statement leaves this thread nothing but the return, and the
+            loop resolves the future only after seeing it.
+            """
+            delivery.outputs = outputs
+            delivery.error = error
+            loop.call_soon_threadsafe(_settle)
+            delivery.returned = True
 
         try:
             run_async(fetch, feeds, _callback, None)

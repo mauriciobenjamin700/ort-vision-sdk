@@ -162,6 +162,7 @@ dele. Ver [Pipelines fundidos](../guia/pipeline.md).
 | `GRAPH_OPTIMIZATION_KEY` | A chave de metadata da marca (`"ort_vision_sdk.graph_optimization"`). |
 | `quantize_model(model, output, calibration, task=None, per_channel=True)` | Grava uma cópia INT8 (QDQ) do modelo, calibrada com o pré-processamento da própria tarefa. Extra `[quantize]`. |
 | `QUANTIZATION_KEY` | Chave de metadata que o `quantize_model` grava (`"ort_vision_sdk.quantization"`); o SDK web roda um modelo marcado em WASM. |
+| `convert_to_fp16(model, output)` | Grava uma cópia FP16 do modelo, mantendo entradas e saídas em float32 e a metadata. Extra `[mobile]`. |
 
 ## Imagens e rótulos
 

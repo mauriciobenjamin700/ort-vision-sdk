@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **`convert_to_fp16(model, output)`** and the **`[mobile]`** extra. Writes a
+  float16 copy of a model whose inputs and outputs stay float32, so every task
+  and the web SDK run it unchanged; the metadata is preserved. Build-time only:
+  the extra adds `onnx`.
+
 ## [0.12.1] - 2026-11-20
 
 ### Fixed

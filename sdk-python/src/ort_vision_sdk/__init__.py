@@ -38,6 +38,7 @@ from ort_vision_sdk.core import read_metadata as read_metadata
 from ort_vision_sdk.core import resolve_providers as resolve_providers
 from ort_vision_sdk.dtypes import as_float32 as as_float32
 from ort_vision_sdk.dtypes import numpy_dtype_for as numpy_dtype_for
+from ort_vision_sdk.fp16 import convert_to_fp16 as convert_to_fp16
 from ort_vision_sdk.fusion import FUSION_KIND_DETECT_CLASSIFY as FUSION_KIND_DETECT_CLASSIFY
 from ort_vision_sdk.fusion import (
     FUSION_KIND_DETECT_SEGMENT_CLASSIFY as FUSION_KIND_DETECT_SEGMENT_CLASSIFY,
@@ -188,6 +189,7 @@ __all__: list[str] = [
     "as_float32",
     "available_providers",
     "batched_nms",
+    "convert_to_fp16",
     "decode_yolo",
     "decode_yolo_anchors",
     "decode_yolo_seg",

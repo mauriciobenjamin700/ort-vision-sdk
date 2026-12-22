@@ -58,6 +58,7 @@ pip install "ort-vision-sdk[gpu]"      # adds onnxruntime-gpu for CUDA / TensorR
 pip install "ort-vision-sdk[opencv]"   # adds OpenCV image backend
 pip install "ort-vision-sdk[compose]"  # adds onnx, to fuse models into one pipeline
 pip install "ort-vision-sdk[quantize]" # adds onnx, to quantize models to INT8
+pip install "ort-vision-sdk[mobile]"   # adds onnx, to convert models to FP16
 pip install "ort-vision-sdk[dev]"      # ruff, mypy, pytest, build, twine
 ```
 
@@ -301,6 +302,16 @@ from pathlib import Path
 from ort_vision_sdk import quantize_model
 
 quantize_model("yolov8n-seg.onnx", "yolov8n-seg.int8.onnx", sorted(Path("calibration/").glob("*.jpg")))
+```
+
+### FP16 conversion
+
+`convert_to_fp16()` (the `[mobile]` extra) writes a float16 copy that keeps float32 inputs and outputs, so tasks run it unchanged. Measure latency and validate accuracy on the target device before shipping.
+
+```python
+from ort_vision_sdk import convert_to_fp16
+
+convert_to_fp16("yolov8n.onnx", "yolov8n.fp16.onnx")
 ```
 
 ### Warm-up

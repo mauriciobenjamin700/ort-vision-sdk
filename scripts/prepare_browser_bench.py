@@ -12,12 +12,13 @@ fills that directory from a single export and a few images:
         --calibration path/to/calibration_images/
 
 It writes ``model.onnx`` (a copy), ``model.opt.onnx`` (:func:`optimize_model`),
-``model.int8.onnx`` (:func:`quantize_model`), ``model.fp16.onnx`` and
+``model.int8.onnx`` (:func:`quantize_model`), ``model.fp16.onnx``
+(:func:`convert_to_fp16`) and
 ``image.jpg``. With ``--set <name>`` they go to ``bench/browser/models/<name>/``
 instead, so several models sit side by side and ``run.html?set=<name>`` picks
 one. The FP16 copy keeps float32 inputs and outputs, so the SDK feeds
 it the same tensors as the original. Quantization and FP16 conversion need
-``onnx`` (the ``[quantize]`` extra, or the dev environment).
+``onnx`` (the ``[quantize]`` and ``[mobile]`` extras, or the dev environment).
 
 Calibration quality decides INT8 accuracy, not this script: point
 ``--calibration`` at a few dozen images from the deployment distribution. With
@@ -34,7 +35,7 @@ from pathlib import Path
 
 from PIL import Image
 
-from ort_vision_sdk import optimize_model, quantize_model
+from ort_vision_sdk import convert_to_fp16, optimize_model, quantize_model
 
 OUTPUT = Path(__file__).resolve().parent.parent / "bench" / "browser" / "models"
 IMAGE_SUFFIXES = {".jpg", ".jpeg", ".png", ".bmp", ".webp"}
@@ -59,19 +60,6 @@ def calibration_images(source: Path | None, fallback: Path) -> list[Path]:
     if not images:
         raise SystemExit(f"no images in {source}")
     return images
-
-
-def to_fp16(model: Path, output: Path) -> None:
-    """Convert a model to float16 weights and activations, float32 at the edges.
-
-    Args:
-        model: Source FP32 model.
-        output: Destination.
-    """
-    import onnx
-    from onnxruntime.transformers.float16 import convert_float_to_float16
-
-    onnx.save(convert_float_to_float16(onnx.load(str(model)), keep_io_types=True), str(output))
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -111,7 +99,7 @@ def main(argv: list[str] | None = None) -> int:
     quantize_model(base, output / "model.int8.onnx", images, task=args.task)
     print(f"wrote {output / 'model.int8.onnx'} (calibrated on {len(images)} image(s))")
 
-    to_fp16(base, output / "model.fp16.onnx")
+    convert_to_fp16(base, output / "model.fp16.onnx")
     print(f"wrote {output / 'model.fp16.onnx'}")
     return 0
 

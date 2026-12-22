@@ -160,6 +160,7 @@ it. See [Fused pipelines](../guia/pipeline.md).
 | `GRAPH_OPTIMIZATION_KEY` | The mark's metadata key (`"ort_vision_sdk.graph_optimization"`). |
 | `quantize_model(model, output, calibration, task=None, per_channel=True)` | Writes an INT8 (QDQ) copy of the model, calibrated with the task's own preprocessing. `[quantize]` extra. |
 | `QUANTIZATION_KEY` | Metadata key `quantize_model` writes (`"ort_vision_sdk.quantization"`); the web SDK runs a marked model on WASM. |
+| `convert_to_fp16(model, output)` | Writes an FP16 copy of the model, keeping float32 inputs and outputs and the metadata. `[mobile]` extra. |
 
 ## Images and labels
 

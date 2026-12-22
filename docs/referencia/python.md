@@ -160,8 +160,15 @@ dele. Ver [Pipelines fundidos](../guia/pipeline.md).
 | --- | --- |
 | `optimize_model(model, output, level="extended")` | Grava uma cópia do modelo com o grafo já otimizado pelo ORT e marcada na metadata. O SDK web carrega o arquivo marcado sem otimizar de novo. Ver [Otimizando criação e inferência](../guia/desempenho.md). |
 | `GRAPH_OPTIMIZATION_KEY` | A chave de metadata da marca (`"ort_vision_sdk.graph_optimization"`). |
-| `quantize_model(model, output, calibration, task=None, per_channel=True)` | Grava uma cópia INT8 (QDQ) do modelo, calibrada com o pré-processamento da própria tarefa. Extra `[quantize]`. |
+| `quantize_model(model, output, calibration, task=None, per_channel=True)` | Grava uma cópia INT8 (QDQ) do modelo, calibrada com o pré-processamento da própria tarefa. Recusa fonte FP16. Extra `[quantize]`. |
 | `QUANTIZATION_KEY` | Chave de metadata que o `quantize_model` grava (`"ort_vision_sdk.quantization"`); o SDK web roda um modelo marcado em WASM. |
+| `convert_to_fp16(model, output)` | Grava uma cópia FP16 do modelo, mantendo entradas e saídas em float32 e a metadata. Recusa fonte que já é FP16. Extra `[mobile]`. |
+| `export_ort(model, output, *, style="fixed")` | Converte um `.onnx` para o formato `.ort` do ORT Mobile e grava o `required_operators` config ao lado, preservando a metadata. `"fixed"` otimiza na conversão; `"runtime"` deixa o aparelho otimizar depois do particionamento NNAPI/CoreML. Extra `[mobile]`. |
+| `OrtExport` | Retorno do `export_ort`: `model` (o `.ort`) e `operators_config`. |
+| `OrtOptimizationStyle` | `Literal["fixed", "runtime"]`. |
+| `benchmark_model(model, images, *, task=None, runs=50, warmup=5, session_runs=5, providers=None)` | Mede uma variante do modelo pela própria tarefa: tamanho do arquivo, tempo de criação da tarefa (`session_ms`: mediana de `session_runs` construções, depois de uma de aquecimento não cronometrada) e p50/p95 de cada etapa do `predict()`. As imagens são decodificadas uma vez antes da medição, então `load` reflete arrays em memória. Sem extra. |
+| `BenchmarkReport` | Retorno do `benchmark_model`: `model`, `size_bytes`, `session_ms`, `stages`, `total`, `runs`, `providers` e `ort_version`. |
+| `StageStats` | Percentis `p50` e `p95`, em milissegundos. |
 
 ## Imagens e rótulos
 

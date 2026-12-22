@@ -34,12 +34,14 @@ from __future__ import annotations
 import tempfile
 from collections.abc import Callable, Iterable, Iterator
 from pathlib import Path
-from typing import TYPE_CHECKING, Literal
+from typing import TYPE_CHECKING
 
 import numpy as np
 
+from ort_vision_sdk.fp16 import _is_fp16
 from ort_vision_sdk.io.image import ImageInput, load_image
 from ort_vision_sdk.optimize import _metadata_entry
+from ort_vision_sdk.tasks import Classifier, TaskName, build_task
 
 if TYPE_CHECKING:
     from onnxruntime.quantization import CalibrationDataReader
@@ -57,7 +59,7 @@ by ``QUANTIZATION_KEY`` in the web SDK's ``core/session.ts``; both test suites
 pin the string.
 """
 
-QuantizeTask = Literal["detect", "segment", "classify"]
+QuantizeTask = TaskName
 """Which task's preprocessing the calibration images go through."""
 
 
@@ -110,8 +112,9 @@ def quantize_model(
         FileNotFoundError: If ``model`` does not exist.
         ImportError: If the ``[quantize]`` extra is not installed.
         ValueError: If the task cannot be determined or is not one of
-            ``"detect"``, ``"segment"``, ``"classify"``; if the model's input
-            is not float32; or if ``calibration`` yields no images.
+            ``"detect"``, ``"segment"``, ``"classify"``; if the model is
+            already FP16 (float16 weights, inputs or outputs) or its input is
+            not float32; or if ``calibration`` yields no images.
     """
     source = Path(model)
     if not source.is_file():
@@ -128,6 +131,9 @@ def quantize_model(
             "quantize_model needs ONNX Runtime's quantization tooling, which imports onnx. "
             'Install it with: pip install "ort-vision-sdk[quantize]"'
         ) from exc
+
+    if _is_fp16(source):
+        raise ValueError(f"{source.name} is already FP16; quantize_model needs a float32 export.")
 
     preprocess, input_name = _task_preprocess(source, task)
     feeds = [preprocess(load_image(image)) for image in calibration]
@@ -223,39 +229,12 @@ def _task_preprocess(
         ValueError: If the task cannot be determined or is unsupported, or if
             the model's input is not float32.
     """
-    from ort_vision_sdk.tasks.classifier import Classifier
-    from ort_vision_sdk.tasks.detector import Detector
-    from ort_vision_sdk.tasks.segmenter import Segmenter
-
-    detector: Detector | Segmenter
-    if task is None:
-        import onnxruntime as ort
-
-        metadata = (
-            ort.InferenceSession(str(model), providers=["CPUExecutionProvider"])
-            .get_modelmeta()
-            .custom_metadata_map
-        )
-        declared = metadata.get("task")
-        if declared not in ("detect", "segment", "classify"):
-            raise ValueError(
-                f"Cannot tell which preprocessing {model.name} expects: its metadata has "
-                f"task={declared!r}. Pass task='detect', 'segment' or 'classify'."
-            )
-        task = declared
-    if task == "classify":
-        classifier = Classifier(model, providers=["cpu"])
-        _require_float32(classifier.session.input_dtype, model)
-        return classifier._preprocess, classifier.session.input_name
-    if task == "detect":
-        detector = Detector(model, providers=["cpu"])
-    elif task == "segment":
-        detector = Segmenter(model, providers=["cpu"])
-    else:
-        raise ValueError(f"task must be 'detect', 'segment' or 'classify', got {task!r}.")
-    _require_float32(detector.session.input_dtype, model)
-    letterboxed = detector._preprocess
-    return (lambda image: letterboxed(image)[0]), detector.session.input_name
+    built = build_task(model, task, providers=["cpu"])
+    _require_float32(built.session.input_dtype, model)
+    if isinstance(built, Classifier):
+        return built._preprocess, built.session.input_name
+    letterboxed = built._preprocess
+    return (lambda image: letterboxed(image)[0]), built.session.input_name
 
 
 def _require_float32(dtype: str, model: Path) -> None:

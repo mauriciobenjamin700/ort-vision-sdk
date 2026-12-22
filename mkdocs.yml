@@ -58,6 +58,7 @@ plugins:
             Otimizando criação e inferência: Optimizing creation and inference
             Web (browser): Web (browser)
             Meia precisão (FP16): Half precision (FP16)
+            Mobile nativo (.ort): Native mobile (.ort)
             Referência: Reference
             API Python: Python API
             API Web: Web API
@@ -103,6 +104,7 @@ nav:
       - Otimizando criação e inferência: guia/desempenho.md
       - Web (browser): guia/web.md
       - Meia precisão (FP16): guia/meia-precisao.md
+      - Mobile nativo (.ort): guia/mobile.md
   - Referência:
       - API Python: referencia/python.md
       - API Web: referencia/web.md

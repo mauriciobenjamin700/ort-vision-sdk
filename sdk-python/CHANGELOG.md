@@ -7,6 +7,39 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **`convert_to_fp16(model, output)`** and the **`[mobile]`** extra. Writes a
+  float16 copy of a model whose inputs and outputs stay float32, so every task
+  and the web SDK run it unchanged; the metadata is preserved. Build-time only:
+  the extra adds `onnx`. A source that is already FP16 raises `ValueError`.
+- **`export_ort(model, output, *, style="fixed")`**, with **`OrtExport`** and
+  **`OrtOptimizationStyle`**. Converts an `.onnx` model to the `.ort` format
+  ORT Mobile loads, through ONNX Runtime's own converter, and writes the
+  `required_operators` config next to it; the metadata is preserved. `"fixed"`
+  optimizes at conversion, `"runtime"` leaves it to the device after
+  NNAPI/CoreML partitioning; the target platform is always ARM. The
+  converter's `print` output is kept off stdout (its imports may still log to
+  stderr), `output` must be a `.ort` path, and an optimization level set
+  through `ORT_CONVERT_ONNX_MODELS_TO_ORT_OPTIMIZATION_LEVEL` is honoured.
+  Needs the `[mobile]` extra. Convert with the `onnxruntime` version the
+  application ships: the runtime that loads a `.ort` should be at least as new
+  as the one that converted it. A `"fixed"` conversion of an FP16 source ends up
+  with float32 weights.
+- **`benchmark_model(model, images, ...)`**, with **`BenchmarkReport`** and
+  **`StageStats`**. Measures one model variant (`.onnx` or `.ort`, FP32, FP16
+  or INT8) through the task that runs it: file size, task creation time (the
+  median of `session_runs` builds, after an untimed priming one), and
+  p50/p95 of each `predict()` stage and of their sum, with the providers and
+  `onnxruntime` version used. Images are decoded once up front, so `load`
+  reflects in-memory arrays. Works with the base install.
+
+### Fixed
+
+- **`quantize_model` refuses an FP16 source** with a `ValueError` instead of
+  writing a model ONNX Runtime cannot load. An Ultralytics `half=True` export
+  keeps float32 inputs, so the input type check did not catch it.
+
 ## [0.12.1] - 2026-11-20
 
 ### Fixed

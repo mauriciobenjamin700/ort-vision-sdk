@@ -44,6 +44,10 @@ compose = ["onnx>=1.16.0"]
 # quantization tooling, which imports `onnx`. The quantized model runs on the
 # base install.
 quantize = ["onnx>=1.16.0"]
+# Build-time only: `ort_vision_sdk.convert_to_fp16` and `ort_vision_sdk.export_ort`
+# drive ONNX Runtime's float16 and ORT-format converters, which import `onnx`. The
+# converted models run on the base install (the .ort one on ORT Mobile).
+mobile = ["onnx>=1.16.0"]
 dev = [
     "onnx>=1.16.0",
     "pytest>=8.0.0",

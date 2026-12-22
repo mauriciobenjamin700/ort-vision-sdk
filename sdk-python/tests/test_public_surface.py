@@ -182,6 +182,20 @@ PYTHON_ONLY: dict[str, str] = {
     "which ORT-Web does not expose; the web SDK only reads the mark it leaves.",
     "quantize_model": "Build-time step driving ONNX Runtime's Python quantization tooling, "
     "which has no browser counterpart; the quantized .onnx runs on both SDKs.",
+    "convert_to_fp16": "Build-time step driving ONNX Runtime's Python float16 converter, "
+    "which needs onnx; the converted .onnx runs on both SDKs.",
+    "export_ort": "Build-time .onnx→.ort conversion for ORT Mobile via ONNX Runtime's Python tools; "
+    "the web SDK does not load .ort (spec phase 2).",
+    "OrtExport": "Build-time .onnx→.ort conversion for ORT Mobile via ONNX Runtime's Python tools; "
+    "the web SDK does not load .ort (spec phase 2).",
+    "OrtOptimizationStyle": "Build-time .onnx→.ort conversion for ORT Mobile via ONNX Runtime's Python tools; "
+    "the web SDK does not load .ort (spec phase 2).",
+    "benchmark_model": "Build-time comparison of model variants on native ORT; browser measurement "
+    "lives in bench/browser.",
+    "BenchmarkReport": "Build-time comparison of model variants on native ORT; browser measurement "
+    "lives in bench/browser.",
+    "StageStats": "Build-time comparison of model variants on native ORT; browser measurement "
+    "lives in bench/browser.",
     "add_batch_dim": "NumPy layout helper; the browser builds the batch axis in the "
     "pipeline buffer.",
     "reduction_factor": "Box-reduction step of the NumPy resize; the browser resamples "

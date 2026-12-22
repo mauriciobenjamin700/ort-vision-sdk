@@ -58,6 +58,7 @@ pip install "ort-vision-sdk[gpu]"      # adds onnxruntime-gpu for CUDA / TensorR
 pip install "ort-vision-sdk[opencv]"   # adds OpenCV image backend
 pip install "ort-vision-sdk[compose]"  # adds onnx, to fuse models into one pipeline
 pip install "ort-vision-sdk[quantize]" # adds onnx, to quantize models to INT8
+pip install "ort-vision-sdk[mobile]"   # adds onnx, to convert models to FP16 and to .ort
 pip install "ort-vision-sdk[dev]"      # ruff, mypy, pytest, build, twine
 ```
 
@@ -293,7 +294,7 @@ optimize_model("yolov8n.onnx", "yolov8n.opt.onnx")
 
 ### INT8 quantization
 
-`quantize_model()` (the `[quantize]` extra) writes a static INT8 copy, calibrated with the same preprocessing `predict()` uses. On a YOLO11n-seg: 11.7 MB → 3.5 MB, and a full Python `predict()` 37.5 ms → 16.8 ms. Validate accuracy on your own data before shipping.
+`quantize_model()` (the `[quantize]` extra) writes a static INT8 copy, calibrated with the same preprocessing `predict()` uses. On a YOLO11n-seg: 11.7 MB → 3.5 MB, and a full Python `predict()` 37.5 ms → 16.8 ms. Validate accuracy on your own data before shipping. It starts from an FP32 export: an FP16 one raises `ValueError`.
 
 ```python
 from pathlib import Path
@@ -301,6 +302,39 @@ from pathlib import Path
 from ort_vision_sdk import quantize_model
 
 quantize_model("yolov8n-seg.onnx", "yolov8n-seg.int8.onnx", sorted(Path("calibration/").glob("*.jpg")))
+```
+
+### FP16 conversion
+
+`convert_to_fp16()` (the `[mobile]` extra) writes a float16 copy that keeps float32 inputs and outputs, so tasks run it unchanged. A source that is already FP16 raises `ValueError`. Measure latency and validate accuracy on the target device before shipping.
+
+```python
+from ort_vision_sdk import convert_to_fp16
+
+convert_to_fp16("yolov8n.onnx", "yolov8n.fp16.onnx")
+```
+
+### ORT format for mobile
+
+`export_ort()` (the `[mobile]` extra) converts an `.onnx` model to the `.ort` format that ORT Mobile loads in native Android and iOS apps, and writes the `required_operators` config next to it. `style="fixed"` (default) optimizes at conversion time, which suits the CPU and XNNPACK; `style="runtime"` lets the device optimize after NNAPI or CoreML partitioning. The metadata is preserved, and the runtime on the device must be at least as new as the `onnxruntime` that converted the file.
+
+```python
+from ort_vision_sdk import export_ort
+
+exported = export_ort("yolov8n.onnx", "mobile/yolov8n.ort")
+print(exported.model, exported.operators_config)
+```
+
+### Comparing model variants
+
+`benchmark_model()` measures one file through the task that runs it: size, task creation time (`session_ms`, the median of `session_runs` builds after an untimed priming one) and p50/p95 of each `predict()` stage. Images are decoded once up front, so `load` reflects in-memory arrays. A desktop number is a reference, not the answer for a phone: measure on the target device too.
+
+```python
+from ort_vision_sdk import benchmark_model
+
+for variant in ("yolov8n.onnx", "yolov8n.fp16.onnx", "mobile/yolov8n.ort"):
+    report = benchmark_model(variant, ["sample.jpg"], task="detect", runs=50, warmup=5, session_runs=5)
+    print(variant, report.size_bytes, report.session_ms, report.total.p50, report.total.p95)
 ```
 
 ### Warm-up

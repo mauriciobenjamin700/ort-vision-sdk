@@ -38,3 +38,9 @@ data/
 
 # Resultados da bancada de browser
 bench/browser/results/
+
+# Variantes e relatório do `make mobile-variants`
+bench/mobile/
+
+# Cache de um script de `scripts/` importado por outro
+scripts/__pycache__/

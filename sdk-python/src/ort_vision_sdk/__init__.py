@@ -18,6 +18,9 @@ strict type checkers treat a plain ``from x import Y`` in a package root as a
 private import and flag every consumer that uses it.
 """
 
+from ort_vision_sdk.benchmark import BenchmarkReport as BenchmarkReport
+from ort_vision_sdk.benchmark import StageStats as StageStats
+from ort_vision_sdk.benchmark import benchmark_model as benchmark_model
 from ort_vision_sdk.core import STAGES as STAGES
 from ort_vision_sdk.core import FusionError as FusionError
 from ort_vision_sdk.core import ImageLoadError as ImageLoadError
@@ -38,6 +41,7 @@ from ort_vision_sdk.core import read_metadata as read_metadata
 from ort_vision_sdk.core import resolve_providers as resolve_providers
 from ort_vision_sdk.dtypes import as_float32 as as_float32
 from ort_vision_sdk.dtypes import numpy_dtype_for as numpy_dtype_for
+from ort_vision_sdk.fp16 import convert_to_fp16 as convert_to_fp16
 from ort_vision_sdk.fusion import FUSION_KIND_DETECT_CLASSIFY as FUSION_KIND_DETECT_CLASSIFY
 from ort_vision_sdk.fusion import (
     FUSION_KIND_DETECT_SEGMENT_CLASSIFY as FUSION_KIND_DETECT_SEGMENT_CLASSIFY,
@@ -76,6 +80,9 @@ from ort_vision_sdk.normalization import is_ultralytics_classifier as is_ultraly
 from ort_vision_sdk.normalization import resolve_normalization as resolve_normalization
 from ort_vision_sdk.optimize import GRAPH_OPTIMIZATION_KEY as GRAPH_OPTIMIZATION_KEY
 from ort_vision_sdk.optimize import optimize_model as optimize_model
+from ort_vision_sdk.ort_format import OrtExport as OrtExport
+from ort_vision_sdk.ort_format import OrtOptimizationStyle as OrtOptimizationStyle
+from ort_vision_sdk.ort_format import export_ort as export_ort
 from ort_vision_sdk.postprocess import DecodedSegmentation as DecodedSegmentation
 from ort_vision_sdk.postprocess import batched_nms as batched_nms
 from ort_vision_sdk.postprocess import decode_yolo as decode_yolo
@@ -143,6 +150,7 @@ __all__: list[str] = [
     "OUTPUT_SCORES",
     "QUANTIZATION_KEY",
     "STAGES",
+    "BenchmarkReport",
     "BoundingBox",
     "Boxes",
     "ClassProbability",
@@ -171,6 +179,8 @@ __all__: list[str] = [
     "ModelLoadError",
     "NoDetectionsError",
     "Normalization",
+    "OrtExport",
+    "OrtOptimizationStyle",
     "OrtSession",
     "OrtVisionError",
     "Probs",
@@ -182,16 +192,20 @@ __all__: list[str] = [
     "SegmenterHead",
     "SpeedTimer",
     "Stage",
+    "StageStats",
     "VisionTask",
     "__version__",
     "add_batch_dim",
     "as_float32",
     "available_providers",
     "batched_nms",
+    "benchmark_model",
+    "convert_to_fp16",
     "decode_yolo",
     "decode_yolo_anchors",
     "decode_yolo_seg",
     "default_labels",
+    "export_ort",
     "from_cv2",
     "is_ultralytics_classifier",
     "letterbox",

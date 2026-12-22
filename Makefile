@@ -130,7 +130,7 @@ bump-web: _require-tag ## Atualiza versão do sdk-js-web (use TAG=0.3.0)
 # mudança.
 
 .PHONY: fixtures-models fixtures-parity bench-python bench-python-save bench-python-check \
-	bench-web bench-web-save bench-web-check bench-browser bench-browser-models
+	bench-web bench-web-save bench-web-check bench-browser bench-browser-models mobile-variants
 
 BENCH_BASELINE := bench/baseline-python.json
 BENCH_WEB_BASELINE := bench/baseline-web.json
@@ -168,6 +168,9 @@ bench-browser: ## Builda o sdk-js-web e serve a bancada de browser em localhost:
 
 bench-browser-models: ## Gera as variantes da bancada: make bench-browser-models MODEL=... IMAGE=... [CALIBRATION=dir]
 	PYTHONPATH=$(PY_DIR)/src $(PY) scripts/prepare_browser_bench.py --model $(MODEL) --image $(IMAGE) $(if $(CALIBRATION),--calibration $(CALIBRATION))
+
+mobile-variants: ## Gera e mede as variantes .onnx/.ort: make mobile-variants MODEL=... IMAGE=... [CALIBRATION=dir] [SET=name] [TASK=...] [RUNS=50]
+	PYTHONPATH=$(PY_DIR)/src $(PY) scripts/mobile_variants.py --model $(MODEL) --image $(IMAGE) $(if $(CALIBRATION),--calibration $(CALIBRATION)) $(if $(SET),--set $(SET)) $(if $(TASK),--task $(TASK)) $(if $(RUNS),--runs $(RUNS))
 
 # ---------------------------------------------------------------------------
 # Validação local (mesmos checks que o CI roda)

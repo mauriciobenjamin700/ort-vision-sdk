@@ -14,7 +14,7 @@ pip install "ort-vision-sdk[gpu]"     # adds onnxruntime-gpu (CUDA / TensorRT)
 pip install "ort-vision-sdk[opencv]"  # adds the OpenCV image backend
 pip install "ort-vision-sdk[compose]" # adds onnx, to fuse models into one pipeline
 pip install "ort-vision-sdk[quantize]" # adds onnx, to quantize models to INT8
-pip install "ort-vision-sdk[mobile]"  # adds onnx, to convert models to FP16
+pip install "ort-vision-sdk[mobile]"  # adds onnx, to convert models to FP16 and to .ort
 pip install "ort-vision-sdk[dev]"     # ruff, mypy, pytest, build, twine
 ```
 
@@ -27,7 +27,7 @@ Base dependencies: `onnxruntime>=1.17.0`, `numpy>=1.24.0`, `pillow>=10.0.0`.
 | `gpu` | `onnxruntime-gpu` | NVIDIA GPU inference via CUDA / TensorRT. |
 | `opencv` | `opencv-python` | OpenCV image backend (alternative to Pillow). |
 | `compose` | `onnx` | Fusing a detector plus a classifier into one `.onnx` — see [Fused pipelines](guia/pipeline.md). |
-| `mobile` | `onnx` | Converting models to FP16 with `convert_to_fp16` — build time only. |
+| `mobile` | `onnx` | Converting models to FP16 with `convert_to_fp16` and to `.ort` (ORT Mobile) with `export_ort` — build time only. |
 | `dev` | ruff, mypy, pytest, build, twine | Contributing to the package. |
 
 !!! info "`compose` is build-time only"

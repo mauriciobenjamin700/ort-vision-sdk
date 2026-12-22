@@ -77,6 +77,9 @@ from ort_vision_sdk.normalization import is_ultralytics_classifier as is_ultraly
 from ort_vision_sdk.normalization import resolve_normalization as resolve_normalization
 from ort_vision_sdk.optimize import GRAPH_OPTIMIZATION_KEY as GRAPH_OPTIMIZATION_KEY
 from ort_vision_sdk.optimize import optimize_model as optimize_model
+from ort_vision_sdk.ort_format import OrtExport as OrtExport
+from ort_vision_sdk.ort_format import OrtOptimizationStyle as OrtOptimizationStyle
+from ort_vision_sdk.ort_format import export_ort as export_ort
 from ort_vision_sdk.postprocess import DecodedSegmentation as DecodedSegmentation
 from ort_vision_sdk.postprocess import batched_nms as batched_nms
 from ort_vision_sdk.postprocess import decode_yolo as decode_yolo
@@ -172,6 +175,8 @@ __all__: list[str] = [
     "ModelLoadError",
     "NoDetectionsError",
     "Normalization",
+    "OrtExport",
+    "OrtOptimizationStyle",
     "OrtSession",
     "OrtVisionError",
     "Probs",
@@ -194,6 +199,7 @@ __all__: list[str] = [
     "decode_yolo_anchors",
     "decode_yolo_seg",
     "default_labels",
+    "export_ort",
     "from_cv2",
     "is_ultralytics_classifier",
     "letterbox",

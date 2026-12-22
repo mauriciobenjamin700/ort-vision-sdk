@@ -163,6 +163,9 @@ dele. Ver [Pipelines fundidos](../guia/pipeline.md).
 | `quantize_model(model, output, calibration, task=None, per_channel=True)` | Grava uma cópia INT8 (QDQ) do modelo, calibrada com o pré-processamento da própria tarefa. Extra `[quantize]`. |
 | `QUANTIZATION_KEY` | Chave de metadata que o `quantize_model` grava (`"ort_vision_sdk.quantization"`); o SDK web roda um modelo marcado em WASM. |
 | `convert_to_fp16(model, output)` | Grava uma cópia FP16 do modelo, mantendo entradas e saídas em float32 e a metadata. Extra `[mobile]`. |
+| `export_ort(model, output, *, style="fixed")` | Converte um `.onnx` para o formato `.ort` do ORT Mobile e grava o `required_operators` config ao lado, preservando a metadata. `"fixed"` otimiza na conversão; `"runtime"` deixa o aparelho otimizar depois do particionamento NNAPI/CoreML. Extra `[mobile]`. |
+| `OrtExport` | Retorno do `export_ort`: `model` (o `.ort`) e `operators_config`. |
+| `OrtOptimizationStyle` | `Literal["fixed", "runtime"]`. |
 
 ## Imagens e rótulos
 

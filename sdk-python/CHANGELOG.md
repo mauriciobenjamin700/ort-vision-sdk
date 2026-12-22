@@ -13,6 +13,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   float16 copy of a model whose inputs and outputs stay float32, so every task
   and the web SDK run it unchanged; the metadata is preserved. Build-time only:
   the extra adds `onnx`.
+- **`export_ort(model, output, *, style="fixed")`**, with **`OrtExport`** and
+  **`OrtOptimizationStyle`**. Converts an `.onnx` model to the `.ort` format
+  ORT Mobile loads, through ONNX Runtime's own converter, and writes the
+  `required_operators` config next to it; the metadata is preserved. `"fixed"`
+  optimizes at conversion, `"runtime"` leaves it to the device after
+  NNAPI/CoreML partitioning; the target platform is always ARM. The converter
+  is silent and an optimization level set through
+  `ORT_CONVERT_ONNX_MODELS_TO_ORT_OPTIMIZATION_LEVEL` is honoured. Needs the
+  `[mobile]` extra.
 
 ## [0.12.1] - 2026-11-20
 

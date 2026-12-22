@@ -58,7 +58,7 @@ pip install "ort-vision-sdk[gpu]"      # adds onnxruntime-gpu for CUDA / TensorR
 pip install "ort-vision-sdk[opencv]"   # adds OpenCV image backend
 pip install "ort-vision-sdk[compose]"  # adds onnx, to fuse models into one pipeline
 pip install "ort-vision-sdk[quantize]" # adds onnx, to quantize models to INT8
-pip install "ort-vision-sdk[mobile]"   # adds onnx, to convert models to FP16
+pip install "ort-vision-sdk[mobile]"   # adds onnx, to convert models to FP16 and to .ort
 pip install "ort-vision-sdk[dev]"      # ruff, mypy, pytest, build, twine
 ```
 
@@ -312,6 +312,17 @@ quantize_model("yolov8n-seg.onnx", "yolov8n-seg.int8.onnx", sorted(Path("calibra
 from ort_vision_sdk import convert_to_fp16
 
 convert_to_fp16("yolov8n.onnx", "yolov8n.fp16.onnx")
+```
+
+### ORT format for mobile
+
+`export_ort()` (the `[mobile]` extra) converts an `.onnx` model to the `.ort` format that ORT Mobile loads in native Android and iOS apps, and writes the `required_operators` config next to it. `style="fixed"` (default) optimizes at conversion time, which suits the CPU and XNNPACK; `style="runtime"` lets the device optimize after NNAPI or CoreML partitioning. The metadata is preserved, and the runtime on the device must be at least as new as the `onnxruntime` that converted the file.
+
+```python
+from ort_vision_sdk import export_ort
+
+exported = export_ort("yolov8n.onnx", "mobile/yolov8n.ort")
+print(exported.model, exported.operators_config)
 ```
 
 ### Warm-up

@@ -316,7 +316,7 @@ convert_to_fp16("yolov8n.onnx", "yolov8n.fp16.onnx")
 
 ### ORT format for mobile
 
-`export_ort()` (the `[mobile]` extra) converts an `.onnx` model to the `.ort` format that ORT Mobile loads in native Android and iOS apps, and writes the `required_operators` config next to it. `style="fixed"` (default) optimizes at conversion time, which suits the CPU and XNNPACK; `style="runtime"` lets the device optimize after NNAPI or CoreML partitioning. The metadata is preserved, and the runtime on the device must be at least as new as the `onnxruntime` that converted the file.
+`export_ort()` (the `[mobile]` extra) converts an `.onnx` model to the `.ort` format that ORT Mobile loads in native Android and iOS apps, and writes the `required_operators` config next to it. `style="fixed"` (default) optimizes at conversion time, which suits the CPU and XNNPACK; `style="runtime"` lets the device optimize after NNAPI or CoreML partitioning. The metadata is preserved, and the runtime on the device must be at least as new as the `onnxruntime` that converted the file; converting with the app's own version (`pip install "onnxruntime==<app version>"`) removes that variable. A `fixed` `.ort` built from an FP16 source comes out with FP32 weights plus casts, about twice the size, so it is not an FP16 variant: compare FP16 on the device through the `.onnx`.
 
 ```python
 from ort_vision_sdk import export_ort

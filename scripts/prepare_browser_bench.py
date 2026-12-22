@@ -13,12 +13,12 @@ fills that directory from a single export and a few images:
 
 It writes ``model.onnx`` (a copy), ``model.opt.onnx`` (:func:`optimize_model`),
 ``model.int8.onnx`` (:func:`quantize_model`), ``model.fp16.onnx``
-(:func:`convert_to_fp16`) and
-``image.jpg``. With ``--set <name>`` they go to ``bench/browser/models/<name>/``
-instead, so several models sit side by side and ``run.html?set=<name>`` picks
-one. The FP16 copy keeps float32 inputs and outputs, so the SDK feeds
-it the same tensors as the original. Quantization and FP16 conversion need
-``onnx`` (the ``[quantize]`` and ``[mobile]`` extras, or the dev environment).
+(:func:`convert_to_fp16`) and ``image.jpg``. With ``--set <name>`` they go to
+``bench/browser/models/<name>/`` instead, so several models sit side by side and
+``run.html?set=<name>`` picks one. The FP16 copy keeps float32 inputs and
+outputs, so the SDK feeds it the same tensors as the original. Quantization and
+FP16 conversion need ``onnx`` (the ``[quantize]`` and ``[mobile]`` extras, or
+the dev environment).
 
 Calibration quality decides INT8 accuracy, not this script: point
 ``--calibration`` at a few dozen images from the deployment distribution. With

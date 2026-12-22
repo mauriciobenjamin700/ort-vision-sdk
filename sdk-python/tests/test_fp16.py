@@ -27,7 +27,8 @@ def converted(tmp_path: Path) -> Path:
 def _weighted_model(path: Path) -> Path:
     """Write a model with a real float32 initializer, which the fixtures lack."""
     helper = onnx.helper
-    weights = onnx.numpy_helper.from_array(np.ones((3, 4), dtype=np.float32), "weights")
+    values = np.random.default_rng(0).uniform(-2.0, 2.0, size=(3, 4)).astype(np.float32)
+    weights = onnx.numpy_helper.from_array(values, "weights")
     graph = helper.make_graph(
         [
             helper.make_node("ReduceMean", ["images"], ["pooled"], axes=[2, 3], keepdims=0),
@@ -74,6 +75,20 @@ def test_metadata_survives(converted: Path) -> None:
 
     assert metadata["names"] == "{0: 'ant', 1: 'bee', 2: 'cow', 3: 'doe'}"
     assert metadata["task"] == "classify"
+
+
+def test_computed_outputs_close_to_fp32(tmp_path: Path) -> None:
+    source = _weighted_model(tmp_path / "weighted.onnx")
+    out = convert_to_fp16(source, tmp_path / "out.onnx")
+    feed = {"images": np.random.default_rng(1).random((1, 3, 8, 8), dtype=np.float32)}
+
+    expected, actual = (
+        ort.InferenceSession(str(path), providers=["CPUExecutionProvider"]).run(None, feed)[0]
+        for path in (source, out)
+    )
+
+    assert np.ptp(expected) > 0.1
+    np.testing.assert_allclose(actual, expected, atol=1e-2)
 
 
 def test_predictions_close_to_fp32(converted: Path) -> None:

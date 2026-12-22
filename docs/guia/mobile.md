@@ -14,7 +14,7 @@ Você vai, em ordem:
 3. gerar a matriz inteira com `make mobile-variants`;
 4. carregar os arquivos no celular.
 
-!!! info "O SDK não roda no celular"
+!!! info "O SDK não roda dentro do app nativo"
     Ele é a ferramenta de **build** (gera os arquivos) e de **referência**
     (mede no seu computador). No aparelho, quem carrega o `.ort` é a biblioteca
     nativa que o seu app já usa.
@@ -28,7 +28,7 @@ Você vai, em ordem:
 | Latência de inferência | **Não presuma ganho.** Meça no aparelho. |
 
 Um app com o build completo do ONNX Runtime carrega os dois formatos, então dá
-para comparar `.onnx` e `.ort` lado a lado, sem recompilar nada.
+para comparar `.onnx` e `.ort` lado a lado, sem recompilar o ONNX Runtime.
 
 ## Instalando
 
@@ -83,10 +83,18 @@ executa. Para NNAPI e CoreML, use `runtime`.
 
 ### A versão do runtime precisa acompanhar
 
-!!! warning "Runtime do app ≥ versão que converteu"
-    Um `.ort` é carregado por um ONNX Runtime **igual ou mais novo** que o do
-    conversor, nunca mais antigo. O conversor é o `onnxruntime` instalado na sua
-    máquina:
+!!! warning "Converta com a versão do ONNX Runtime do app"
+    O conversor é o `onnxruntime` instalado na sua máquina. O recomendado é
+    instalar nele a mesma versão que o app usa, num ambiente virtual separado
+    para a conversão:
+
+    ```bash
+    pip install "ort-vision-sdk[mobile]" "onnxruntime==1.24.1"
+    ```
+
+    Troque `1.24.1` pela versão do seu app (o SDK exige `>=1.17.0`). Isso
+    elimina uma fonte de variação entre o que você mede e o que o app carrega.
+    Para conferir o que está instalado:
 
     ```python
     import onnxruntime
@@ -94,10 +102,14 @@ executa. Para NNAPI e CoreML, use `runtime`.
     print(onnxruntime.__version__)
     ```
 
-    Um caso real: um app Flutter no ORT Mobile 1.24.1, com a conversão feita no
-    1.28. Para testar, pode ser preciso **subir o runtime do app** para 1.28.
-    Se o `.ort` não carregar, olhe a versão antes de culpar o formato. A outra
-    saída é converter num ambiente com o `onnxruntime` na versão do app.
+    A garantia oficial de compatibilidade é outra, e continua valendo: o
+    runtime que carrega o `.ort` deve ser **igual ou mais novo** que o que
+    converteu.
+
+    Num teste em desktop, o ONNX Runtime 1.24.1 (build completo) carregou
+    arquivos `.ort` convertidos no 1.28. O carregador do ORT Mobile para
+    Android e iOS **não** foi testado, então não conte com isso no app. Se o
+    `.ort` não carregar no aparelho, olhe a versão antes de culpar o formato.
 
 Os detalhes de cada símbolo estão na
 [referência da API](../referencia/python.md#otimizacao-de-grafo-offline).
@@ -178,6 +190,18 @@ A tabela comparativa sai no terminal, e o `report.json` guarda os números por
 etapa. Os `.ort` da matriz usam o estilo `fixed` (CPU); para NNAPI/CoreML,
 chame `export_ort(..., style="runtime")` você mesmo.
 
+!!! warning "`model.fp16.ort` não é uma variante FP16"
+    Um `.ort` no estilo `fixed` gerado de uma fonte FP16 fica com **pesos FP32
+    e nós `Cast`**, com cerca do dobro do tamanho do `.onnx` FP16. Num
+    classificador, `model.fp16.onnx` tinha 3,1 MB e `model.fp16.ort`, 6,3 MB
+    (o `model.ort` FP32, 6,2 MB); num detector, 5,4 MB viraram 10,9 MB (FP32:
+    10,7 MB). A causa provável: a conversão `fixed` roda as otimizações com os
+    kernels de CPU da máquina x86, que não tem `Conv` em FP16. Então o ONNX
+    Runtime insere os `Cast` e o *constant folding* grava os pesos em FP32.
+
+    Para comparar FP16 no aparelho, use o `model.fp16.onnx` (ou um `.ort`
+    gerado com `style="runtime"`, que não foi medido aqui).
+
 !!! tip "Comece de um export FP32"
     Se o modelo já é FP16 (Ultralytics `half=True`), não há como quantizá-lo nem
     convertê-lo de novo. As variantes INT8 e FP16 são puladas com o aviso
@@ -224,9 +248,10 @@ veredito sobre celulares:
 O que apareceu nos quatro conjuntos de modelos medidos:
 
 - a sessão do `.ort` foi criada **mais rápido**;
-- o `.ort` sem INT8 teve inferência **cerca de 25% a 47% mais lenta** que o
+- o `.ort` sem INT8 teve inferência **cerca de 25% a 55% mais lenta** que o
   `.onnx` correspondente; o INT8 empatou;
-- o `.ort` gerado de uma fonte FP16 ficou com cerca do **dobro do tamanho**.
+- o `.ort` gerado de uma fonte FP16 ficou com cerca do **dobro do tamanho**,
+  porque os pesos voltam para FP32.
 
 Parte da diferença de inferência é do próprio desktop: ao carregar um `.onnx`
 no x86, o ONNX Runtime aplica otimizações de layout específicas dessa CPU, que o
@@ -238,7 +263,8 @@ celular essa conta é outra, e só a medição lá responde.
 
 - `export_ort` gera o `.ort` e o `.required_operators.config`; `fixed` para
   CPU, `runtime` para NNAPI/CoreML.
-- O ONNX Runtime do app precisa ser **igual ou mais novo** que o que converteu.
+- Converta com a **mesma versão** do ONNX Runtime do app; a garantia oficial é
+  que o runtime do app seja **igual ou mais novo** que o que converteu.
 - `benchmark_model` mede pela tarefa; `session_ms` é criação aquecida, não
   partida a frio.
 - `make mobile-variants` gera e mede a matriz em `bench/mobile/<set>/`.

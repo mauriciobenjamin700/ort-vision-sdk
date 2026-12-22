@@ -14,7 +14,7 @@ You will, in order:
 3. generate the whole matrix with `make mobile-variants`;
 4. load the files on the phone.
 
-!!! info "The SDK does not run on the phone"
+!!! info "The SDK does not run inside the native app"
     It is the **build** tool (it generates the files) and the **reference**
     (it measures on your computer). On the device, the `.ort` is loaded by the
     native library your app already uses.
@@ -28,7 +28,7 @@ You will, in order:
 | Inference latency | **Do not assume a gain.** Measure on the device. |
 
 An app with the full ONNX Runtime build loads both formats, so you can compare
-`.onnx` and `.ort` side by side without recompiling anything.
+`.onnx` and `.ort` side by side without recompiling ONNX Runtime.
 
 ## Installing
 
@@ -83,10 +83,18 @@ runs. For NNAPI and CoreML, use `runtime`.
 
 ### The runtime version has to keep up
 
-!!! warning "App runtime ≥ converter version"
-    An `.ort` file is loaded by an ONNX Runtime **equal to or newer** than the
-    converter's, never older. The converter is the `onnxruntime` installed on
-    your machine:
+!!! warning "Convert with the app's ONNX Runtime version"
+    The converter is the `onnxruntime` installed on your machine. The
+    recommendation is to install there the same version the app uses, in a
+    separate virtual environment for the conversion:
+
+    ```bash
+    pip install "ort-vision-sdk[mobile]" "onnxruntime==1.24.1"
+    ```
+
+    Replace `1.24.1` with your app's version (the SDK requires `>=1.17.0`). This
+    removes one source of variation between what you measure and what the app
+    loads. To check what is installed:
 
     ```python
     import onnxruntime
@@ -94,11 +102,14 @@ runs. For NNAPI and CoreML, use `runtime`.
     print(onnxruntime.__version__)
     ```
 
-    A real case: a Flutter app on ORT Mobile 1.24.1, with the conversion done on
-    1.28. To test, you may need to **bump the app's runtime** to 1.28. If the
-    `.ort` does not load, check the version before blaming the format. The other
-    way out is converting in an environment with `onnxruntime` at the app's
-    version.
+    The official compatibility guarantee is a different thing, and still holds:
+    the runtime that loads the `.ort` should be **equal to or newer** than the
+    one that converted it.
+
+    In a desktop test, ONNX Runtime 1.24.1 (full build) loaded `.ort` files
+    converted with 1.28. The ORT Mobile loader for Android and iOS was **not**
+    tested, so do not count on that in the app. If the `.ort` does not load on
+    the device, check the version before blaming the format.
 
 Each symbol is detailed in the
 [API reference](../referencia/python.md#offline-graph-optimization).
@@ -178,6 +189,19 @@ The comparison table is printed to the terminal, and `report.json` keeps the
 per-stage numbers. The matrix's `.ort` files use the `fixed` style (CPU); for
 NNAPI/CoreML, call `export_ort(..., style="runtime")` yourself.
 
+!!! warning "`model.fp16.ort` is not an FP16 variant"
+    A `fixed`-style `.ort` generated from an FP16 source ends up with **FP32
+    weights and `Cast` nodes**, at about twice the size of the FP16 `.onnx`. On
+    a classifier, `model.fp16.onnx` was 3.1 MB and `model.fp16.ort` 6.3 MB (the
+    FP32 `model.ort`, 6.2 MB); on a detector, 5.4 MB became 10.9 MB (FP32:
+    10.7 MB). The likely cause: the `fixed` conversion runs the optimizations
+    with the CPU kernels of the x86 machine, which has no FP16 `Conv`. ONNX
+    Runtime then inserts the `Cast` nodes and constant folding stores the
+    weights as FP32.
+
+    To compare FP16 on the device, use `model.fp16.onnx` (or an `.ort` built
+    with `style="runtime"`, which was not measured here).
+
 !!! tip "Start from an FP32 export"
     If the model is already FP16 (Ultralytics `half=True`), it cannot be
     quantized or converted again. The INT8 and FP16 variants are skipped with
@@ -221,9 +245,10 @@ verdict on phones:
 What showed up across the four model sets measured:
 
 - the `.ort` session was created **faster**;
-- non-INT8 `.ort` files inferred **about 25% to 47% slower** than the matching
+- non-INT8 `.ort` files inferred **about 25% to 55% slower** than the matching
   `.onnx`; INT8 was on par;
-- the `.ort` generated from an FP16 source was about **twice the size**.
+- the `.ort` generated from an FP16 source was about **twice the size**,
+  because the weights go back to FP32.
 
 Part of the inference gap belongs to the desktop itself: when loading an `.onnx`
 on x86, ONNX Runtime applies layout optimizations specific to that CPU, which
@@ -235,7 +260,8 @@ loaded without them (`extended` level) took practically the same time as the
 
 - `export_ort` writes the `.ort` and the `.required_operators.config`; `fixed`
   for CPU, `runtime` for NNAPI/CoreML.
-- The app's ONNX Runtime must be **equal to or newer** than the one that
+- Convert with the **same** ONNX Runtime version as the app; the official
+  guarantee is that the app's runtime is **equal to or newer** than the one that
   converted.
 - `benchmark_model` measures through the task; `session_ms` is warmed-up
   creation, not cold start.

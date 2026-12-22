@@ -22,7 +22,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   converter's `print` output is kept off stdout (its imports may still log to
   stderr), `output` must be a `.ort` path, and an optimization level set
   through `ORT_CONVERT_ONNX_MODELS_TO_ORT_OPTIMIZATION_LEVEL` is honoured.
-  Needs the `[mobile]` extra.
+  Needs the `[mobile]` extra. Convert with the `onnxruntime` version the
+  application ships: the runtime that loads a `.ort` should be at least as new
+  as the one that converted it. A `"fixed"` conversion of an FP16 source ends up
+  with float32 weights.
 - **`benchmark_model(model, images, ...)`**, with **`BenchmarkReport`** and
   **`StageStats`**. Measures one model variant (`.onnx` or `.ort`, FP32, FP16
   or INT8) through the task that runs it: file size, task creation time (the

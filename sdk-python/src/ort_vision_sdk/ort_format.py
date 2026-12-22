@@ -16,6 +16,13 @@ Two optimization styles are offered, matching the converter's:
   NNAPI or CoreML have claimed their nodes. Fused ``com.microsoft`` nodes
   produced ahead of time would otherwise fall back to the CPU.
 
+A ``"fixed"`` conversion of an FP16 source does not produce an FP16 model: the
+``.ort`` comes out with float32 weights and ``Cast`` nodes, about twice the size
+of the FP16 ``.onnx``. The likely cause is that the optimizers run against the
+kernels of the converting machine's CPU, which on x86 has no FP16 ``Conv``. To
+compare FP16 on a device, use the ``.onnx``; the ``"runtime"`` style was not
+measured with FP16 sources.
+
 There is no ``level`` parameter. The converter reads the optimization level
 only from the ``ORT_CONVERT_ONNX_MODELS_TO_ORT_OPTIMIZATION_LEVEL`` environment
 variable, which is global to the process; setting it here would not be thread
@@ -28,8 +35,9 @@ The target platform is always ``"arm"``. Its only effect is to enable
 ``session.qdqisint8allowed``, which changes QDQ (INT8) models alone, so an INT8
 ``.ort`` measured on a desktop carries the QDQ handling tuned for ARM.
 
-The ORT runtime that loads the file must be at least as new as the converter
-that wrote it. Like :mod:`ort_vision_sdk.fp16`, this is a build step that needs
+The ORT runtime that loads the file should be at least as new as the converter
+that wrote it; converting with the application's own ``onnxruntime`` version is
+the recommended way to meet that. Like :mod:`ort_vision_sdk.fp16`, this is a build step that needs
 the ``[mobile]`` extra, because the converter imports ``onnx``. The model's
 metadata (``task``, ``names``, ``imgsz`` and the SDK's marks) is carried into
 the ``.ort`` file.
@@ -109,6 +117,8 @@ def export_ort(
     input, and the converter skips files named ``*.optimized.onnx``, so the
     caller's file name never reaches it. The converter's ``print`` output is
     kept off stdout; the logging its imports configure may still reach stderr.
+    That redirection swaps the process-wide ``sys.stdout``, so do not call this
+    function while other threads are writing to stdout.
 
     Args:
         model (str | Path): Source ``.onnx`` file.

@@ -116,7 +116,7 @@ def benchmark_model(
         BenchmarkReport: Size, session creation time and latency percentiles.
 
     Raises:
-        ValueError: If ``images`` is empty or is a single path or bytes object,
+        ValueError: If ``images`` is empty or is a single path, bytes object or array,
             ``runs`` or ``session_runs`` is below 1, ``warmup`` is negative, or
             the task cannot be determined.
         ImageLoadError: If an image cannot be decoded.
@@ -126,8 +126,8 @@ def benchmark_model(
             first, with ONNX Runtime's own exception; a corrupt file raises its
             own in the same way.
     """
-    if isinstance(images, (str, bytes, Path)):
-        raise ValueError("images must be a sequence of images, not a single path or bytes.")
+    if isinstance(images, (str, bytes, Path, np.ndarray)):
+        raise ValueError("images must be a sequence of images, not a single path, bytes or array.")
     if len(images) == 0:
         raise ValueError("images must contain at least one image.")
     if runs < 1:

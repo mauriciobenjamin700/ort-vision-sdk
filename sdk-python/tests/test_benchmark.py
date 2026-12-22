@@ -166,7 +166,9 @@ def test_segmenter_task_name_is_resolved(monkeypatch: pytest.MonkeyPatch) -> Non
     assert ort_vision_sdk.benchmark._task_name(segmenter) == "segment"
 
 
-@pytest.mark.parametrize("single", ["a.jpg", b"bytes", Path("a.jpg")])
+@pytest.mark.parametrize(
+    "single", ["a.jpg", b"bytes", Path("a.jpg"), np.zeros((4, 4, 3), dtype=np.uint8)]
+)
 def test_rejects_a_single_image(tmp_path: Path, single: object) -> None:
     with pytest.raises(ValueError, match="sequence of images"):
         benchmark_model(tmp_path / "missing.onnx", single)  # type: ignore[arg-type]

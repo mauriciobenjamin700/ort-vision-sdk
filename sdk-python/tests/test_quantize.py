@@ -226,6 +226,24 @@ def test_refuses_a_half_precision_model(tmp_path: Path) -> None:
         quantize_model(MODELS / "tiny_classifier_fp16.onnx", tmp_path / "q.onnx", _images())
 
 
+def test_refuses_a_model_with_a_non_float32_input(tmp_path: Path) -> None:
+    onnx = pytest.importorskip("onnx")
+    source = _conv_classifier(tmp_path / "bytes.onnx")
+    model = onnx.load(str(source))
+    model.graph.input[0].type.tensor_type.elem_type = onnx.TensorProto.UINT8
+    model.graph.node.insert(
+        0, onnx.helper.make_node("Cast", ["images"], ["floats"], to=onnx.TensorProto.FLOAT)
+    )
+    model.graph.node[1].input[0] = "floats"
+    onnx.save(model, str(source))
+    output = tmp_path / "q.onnx"
+
+    with pytest.raises(ValueError, match=r"tensor\(uint8\) input.*float32 export"):
+        quantize_model(source, output, _images())
+
+    assert not output.exists()
+
+
 def test_refuses_float16_weights_behind_float32_io(tmp_path: Path) -> None:
     onnx = pytest.importorskip("onnx")
     source = _conv_classifier(tmp_path / "half.onnx")

@@ -41,6 +41,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **`quantize_model` refuses an FP16 source** with a `ValueError` instead of
   writing a model ONNX Runtime cannot load. An Ultralytics `half=True` export
   keeps float32 inputs, so the input type check did not catch it.
+- **`ort_async_run` / `ort_async_predict` no longer deadlock when the session
+  is dropped right after `await`.** ONNX Runtime calls back on a pool thread;
+  waking the event loop from there released the GIL mid-callback, so the
+  coroutine could resume and destroy the `InferenceSession`, whose destructor
+  joins that pool while holding the GIL. The future is now resolved only after
+  the callback has finished. This is also what made the test suite hang
+  intermittently on a loaded machine.
 
 ## [0.12.1] - 2026-11-20
 

@@ -96,6 +96,23 @@ Ao adicionar link cross-page, confira a âncora no HTML **buildado**
 
 ## Release
 
+**Antes de publicar ou dizer que falta credencial, consulte o ai-memory**
+(projeto `mauriciobenjamin700-ort-vision-sdk`, página
+`procedures/release-local.md`): é lá que está onde mora o token e o comando
+exato. Publicar está pré-autorizado pelo usuário
+(`_rules/release-publish-authorization.md`). Resumo: o token do PyPI fica em
+`~/.config/tempest/pypi.env` (600), variável `UV_PUBLISH_TOKEN_ORT_VISION_SDK`
+— nunca imprima o valor:
+
+```bash
+grep -cE '^UV_PUBLISH_TOKEN_ORT_VISION_SDK=pypi-' ~/.config/tempest/pypi.env   # confere sem ler
+UV_PUBLISH_TOKEN="$(grep -oP '^UV_PUBLISH_TOKEN_ORT_VISION_SDK=\K.*' ~/.config/tempest/pypi.env)" \
+  make release PROJECT=python TAG=X.Y.Z
+```
+
+O npm exige 2FA (sem TTY responde `EOTP`): o usuário roda
+`scripts/publish.sh web X.Y.Z` no terminal dele.
+
 O `release.sh` é **dono do bump de versão** — não edite `pyproject.toml` /
 `__init__.py` / `package.json` à mão antes de cortar.
 

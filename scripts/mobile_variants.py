@@ -24,9 +24,9 @@ Calibration quality decides INT8 accuracy, not this script: point
 no ``--calibration``, the benchmark image alone is used — fine for timing,
 meaningless for accuracy.
 
-A variant that cannot be built from the source is reported on stderr and left
-out of the table. That is what happens to INT8 and FP16 when the source is
-already an FP16 export (Ultralytics ``half=True``): start from FP32.
+When the source is already an FP16 export (Ultralytics ``half=True``), the INT8
+and FP16 variants are reported on stderr as skipped and left out of the table:
+start from FP32 to compare all four. Any other failure ends the run.
 """
 
 from __future__ import annotations
@@ -47,6 +47,7 @@ from ort_vision_sdk import (
     optimize_model,
     quantize_model,
 )
+from ort_vision_sdk.fp16 import _is_fp16
 from ort_vision_sdk.quantize import QuantizeTask
 from prepare_browser_bench import calibration_images
 
@@ -54,36 +55,25 @@ OUTPUT = Path(__file__).resolve().parent.parent / "bench" / "mobile"
 HEADER = ("variant", "size KB", "session ms", "inference p50/p95", "total p50/p95")
 
 
-def build_variant(name: str, output: Path, build: Callable[[Path], Path]) -> list[Path] | str:
-    """Write one ``.onnx`` variant and its ``.ort`` copy, or say why it cannot.
-
-    A conversion can fail for a source it does not apply to, and it may leave
-    an invalid model behind. ONNX Runtime loads the variant while exporting the
-    ``.ort`` copy, so that step is what exposes it. The files of a failed
-    variant are removed, so none of them reaches a device.
+def positive_int(text: str) -> int:
+    """Parse a command line value that must be at least 1.
 
     Args:
-        name: File stem of the variant, such as ``model.int8``.
-        output: Directory the files are written into.
-        build: Writes the ``.onnx`` variant to the path it is given and returns
-            that path.
+        text: The raw argument.
 
     Returns:
-        The ``.onnx`` and ``.ort`` paths, or the reason the variant was skipped.
+        The integer.
 
     Raises:
-        ImportError: If an extra needed by a conversion is missing.
+        argparse.ArgumentTypeError: If ``text`` is not an integer of 1 or more.
     """
-    onnx_path = output / f"{name}.onnx"
-    ort_path = onnx_path.with_suffix(".ort")
     try:
-        return [build(onnx_path), export_ort(onnx_path, ort_path, style="fixed").model]
-    except ImportError:
-        raise
-    except Exception as error:
-        for path in (onnx_path, ort_path, onnx_path.with_suffix(".required_operators.config")):
-            path.unlink(missing_ok=True)
-        return str(error)
+        value = int(text)
+    except ValueError:
+        value = 0
+    if value < 1:
+        raise argparse.ArgumentTypeError(f"must be an integer of 1 or more, got {text!r}")
+    return value
 
 
 def build_variants(
@@ -94,11 +84,13 @@ def build_variants(
 ) -> tuple[list[Path], dict[str, str]]:
     """Write every ``.onnx`` variant and its ``.ort`` copy.
 
-    The exported model itself must load and convert; the three derived
-    variants are each skipped when they cannot be built from it.
+    An FP16 source cannot be quantized or converted to FP16 again, so those two
+    variants are skipped for it, and files an earlier run left under their
+    names are removed so none of them reaches a device. Any other failure
+    propagates.
 
     Args:
-        model: The FP32 ``.onnx`` export.
+        model: The ``.onnx`` export.
         output: Directory the files are written into.
         calibration: Images that calibrate the INT8 variant.
         task: Task whose preprocessing calibrates it; ``None`` reads the
@@ -110,19 +102,23 @@ def build_variants(
     """
     base = output / "model.onnx"
     shutil.copyfile(model, base)
-    files = [base, export_ort(base, base.with_suffix(".ort"), style="fixed").model]
     builders: dict[str, Callable[[Path], Path]] = {
+        "model": lambda path: path,
         "model.opt": lambda path: optimize_model(base, path),
         "model.int8": lambda path: quantize_model(base, path, calibration, task=task),
         "model.fp16": lambda path: convert_to_fp16(base, path),
     }
     skipped: dict[str, str] = {}
+    if _is_fp16(base):
+        for name in ("model.int8", "model.fp16"):
+            del builders[name]
+            skipped[name] = "source model is already FP16"
+            for suffix in (".onnx", ".ort", ".required_operators.config"):
+                (output / f"{name}{suffix}").unlink(missing_ok=True)
+    files: list[Path] = []
     for name, build in builders.items():
-        result = build_variant(name, output, build)
-        if isinstance(result, str):
-            skipped[name] = result
-        else:
-            files.extend(result)
+        variant = build(output / f"{name}.onnx")
+        files += [variant, export_ort(variant, variant.with_suffix(".ort"), style="fixed").model]
     return files, skipped
 
 
@@ -190,13 +186,16 @@ def main(argv: list[str] | None = None) -> int:
         "--calibration", type=Path, default=None, help="directory of calibration images"
     )
     parser.add_argument("--set", default="default", help="write into bench/mobile/<set>/")
-    parser.add_argument("--runs", type=int, default=50, help="measured predict() calls per variant")
+    parser.add_argument(
+        "--runs", type=positive_int, default=50, help="measured predict() calls per variant"
+    )
     parser.add_argument("--task", choices=["detect", "segment", "classify"], default=None)
     args = parser.parse_args(argv)
 
     calibration = calibration_images(args.calibration, args.image)
     output = OUTPUT / args.set
     output.mkdir(parents=True, exist_ok=True)
+    (output / "report.json").unlink(missing_ok=True)
     files, skipped = build_variants(args.model, output, calibration, args.task)
     reports = [
         benchmark_model(path, [args.image], task=args.task, runs=args.runs) for path in files

@@ -124,7 +124,7 @@ from ort_vision_sdk.types import DetectionResult as DetectionResult
 from ort_vision_sdk.types import ImageArray as ImageArray
 from ort_vision_sdk.types import SegmentationResult as SegmentationResult
 
-__version__: str = "0.12.1"
+__version__: str = "0.13.0"
 
 __all__: list[str] = [
     "COCO_CLASSES",

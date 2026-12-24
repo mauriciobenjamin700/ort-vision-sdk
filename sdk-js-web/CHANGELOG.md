@@ -7,6 +7,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **`nms` and `batchedNms` take `{ maxDetections }`.** They stop once that many
+  boxes are kept and return exactly the first `maxDetections` entries of the
+  unlimited answer. Without it nothing changes.
+
+### Changed
+
+- **NMS of a one-class detector is several times faster, with the same output.**
+  With a single class every candidate lands in one group, and the pass compared
+  each kept box with every candidate left. Kept boxes are now filed in a grid, so
+  a candidate only meets the ones near it, and the decoders stop at
+  `maxDetections` instead of finishing and cutting. Medians from
+  `node scripts/bench_web.mjs --reps 100 --warmup 30` against the 0.14.0 code on
+  the same machine (Node 24.15.0): `nms` over 2000 spread boxes 7.97 → 1.24 ms,
+  one-class decode of 2000 spread candidates 12.77 → 0.41 ms, of 2000 candidates
+  on 40 objects 1.39 → 0.50 ms. `test/nms.equivalence.test.ts` checks the indices
+  against the previous implementation.
+
 ## [0.14.0] - 2026-12-05
 
 ### Changed

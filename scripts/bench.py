@@ -95,6 +95,31 @@ def make_detection_output(num_candidates: int) -> np.ndarray:
     return out
 
 
+def make_one_class_output(num_candidates: int, num_objects: int) -> np.ndarray:
+    """Build the head of a one-class detector looking at a few objects.
+
+    A real detector emits several overlapping candidates per object, and with a
+    single class every one of them lands in the same NMS group.
+
+    Args:
+        num_candidates: Anchors above the threshold, jittered around the objects.
+        num_objects: Objects in the frame.
+
+    Returns:
+        A ``(1, 5, NUM_ANCHORS)`` ``float32`` array.
+    """
+    generator = rng()
+    out = np.zeros((1, 5, NUM_ANCHORS), dtype=np.float32)
+    centers = generator.uniform(80, 560, (num_objects, 2))
+    sides = generator.uniform(40, 160, (num_objects, 2))
+    owner = generator.integers(0, num_objects, num_candidates)
+    jitter = generator.uniform(-0.1, 0.1, (num_candidates, 4))
+    out[0, 0:2, :num_candidates] = (centers[owner] + jitter[:, :2] * sides[owner]).T
+    out[0, 2:4, :num_candidates] = (sides[owner] * (1 + jitter[:, 2:])).T
+    out[0, 4, :num_candidates] = generator.uniform(0.3, 0.95, num_candidates)
+    return out
+
+
 def make_segmentation_outputs(num_instances: int) -> tuple[np.ndarray, np.ndarray]:
     """Build per-anchor and prototype tensors for a seg head.
 
@@ -153,6 +178,9 @@ def build_cases() -> dict[str, Callable[[], object]]:
     sparse_output = make_detection_output(50)
     dense_output = make_detection_output(2000)
     seg_output, seg_prototypes = make_segmentation_outputs(30)
+    one_class_spread = dense_output[:, :5].copy()
+    one_class_spread[0, 4] = dense_output[0, 4:].max(axis=0)
+    one_class_objects = make_one_class_output(2000, 40)
 
     boxes_300, scores_300, classes_300 = make_boxes(300)
     boxes_2000, scores_2000, classes_2000 = make_boxes(2000)
@@ -186,6 +214,10 @@ def build_cases() -> dict[str, Callable[[], object]]:
         ),
         "decode_yolo_50_candidates": lambda: decode_yolo(sparse_output, **decode_kwargs),
         "decode_yolo_2000_candidates": lambda: decode_yolo(dense_output, **decode_kwargs),
+        "decode_yolo_1_class_2000_spread": lambda: decode_yolo(one_class_spread, **decode_kwargs),
+        "decode_yolo_1_class_2000_on_40_objects": lambda: decode_yolo(
+            one_class_objects, **decode_kwargs
+        ),
         "nms_300_boxes": lambda: nms(boxes_300, scores_300, 0.45),
         "nms_2000_boxes": lambda: nms(boxes_2000, scores_2000, 0.45),
         "batched_nms_300_boxes_20_classes": lambda: batched_nms(

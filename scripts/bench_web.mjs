@@ -92,6 +92,54 @@ function makeDetectionOutput(numCandidates) {
 }
 
 /**
+ * Collapse a detect tensor to one class, keeping each anchor's best score.
+ *
+ * @param {Float32Array} output From {@link makeDetectionOutput}.
+ * @returns {Float32Array} `5 * NUM_ANCHORS` floats.
+ */
+function collapseToOneClass(output) {
+  const out = output.slice(0, 5 * NUM_ANCHORS);
+  for (let a = 0; a < NUM_ANCHORS; a++) {
+    for (let c = 1; c < NUM_CLASSES; c++) {
+      const score = output[(4 + c) * NUM_ANCHORS + a];
+      if (score > out[4 * NUM_ANCHORS + a]) out[4 * NUM_ANCHORS + a] = score;
+    }
+  }
+  return out;
+}
+
+/**
+ * Build the head of a one-class detector looking at a few objects.
+ *
+ * A real detector emits several overlapping candidates per object, and with a
+ * single class every one of them lands in the same NMS group.
+ *
+ * @param {number} numCandidates Anchors above the threshold.
+ * @param {number} numObjects Objects in the frame.
+ * @returns {Float32Array} `5 * NUM_ANCHORS` floats.
+ */
+function makeOneClassOutput(numCandidates, numObjects) {
+  const rand = rng();
+  const objects = Array.from({ length: numObjects }, () => ({
+    cx: 80 + rand() * 480,
+    cy: 80 + rand() * 480,
+    w: 40 + rand() * 120,
+    h: 40 + rand() * 120,
+  }));
+  const out = new Float32Array(5 * NUM_ANCHORS);
+  const jitter = () => (rand() - 0.5) * 0.2;
+  for (let a = 0; a < numCandidates; a++) {
+    const { cx, cy, w, h } = objects[Math.floor(rand() * numObjects)];
+    out[a] = cx + jitter() * w;
+    out[NUM_ANCHORS + a] = cy + jitter() * h;
+    out[2 * NUM_ANCHORS + a] = w * (1 + jitter());
+    out[3 * NUM_ANCHORS + a] = h * (1 + jitter());
+    out[4 * NUM_ANCHORS + a] = 0.3 + rand() * 0.65;
+  }
+  return out;
+}
+
+/**
  * Build per-anchor and prototype tensors for a seg head.
  *
  * @param {number} numInstances Anchors carrying an above-threshold score.
@@ -166,6 +214,8 @@ function buildCases() {
   const emptyOutput = makeDetectionOutput(1);
   const sparseOutput = makeDetectionOutput(50);
   const denseOutput = makeDetectionOutput(2000);
+  const oneClassSpread = collapseToOneClass(denseOutput);
+  const oneClassObjects = makeOneClassOutput(2000, 40);
   const { perAnchor, prototypes } = makeSegmentationOutputs(30);
   const b300 = makeBoxes(300);
   const b2000 = makeBoxes(2000);
@@ -195,6 +245,10 @@ function buildCases() {
       decodeYolo(emptyOutput, dims, { ...decodeOptions, confThreshold: 0.95 }),
     decode_yolo_50_candidates: () => decodeYolo(sparseOutput, dims, decodeOptions),
     decode_yolo_2000_candidates: () => decodeYolo(denseOutput, dims, decodeOptions),
+    decode_yolo_1_class_2000_spread: () =>
+      decodeYolo(oneClassSpread, [1, 5, NUM_ANCHORS], decodeOptions),
+    decode_yolo_1_class_2000_on_40_objects: () =>
+      decodeYolo(oneClassObjects, [1, 5, NUM_ANCHORS], decodeOptions),
     nms_300_boxes: () => nms(b300.boxes, b300.scores, 0.45),
     nms_2000_boxes: () => nms(b2000.boxes, b2000.scores, 0.45),
     batched_nms_300_boxes_20_classes: () =>

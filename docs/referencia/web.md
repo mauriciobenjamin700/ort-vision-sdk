@@ -122,6 +122,10 @@ pipeline: `letterbox`, `resize`, `normalize`, `toCHW`, `toTensor`,
 `toFloat32`/`toFloat32Tensor`, `fromCv2`/`toCv2`, `softmax`, `topK`, `nms`,
 `batchedNms`, `decodeYolo`, `decodeYoloAnchors` e `decodeYoloSeg`.
 
+`nms` e `batchedNms` aceitam `{ maxDetections }` no fim: param assim que mantêm esse
+número de caixas e devolvem exatamente o começo da resposta sem limite. Os decoders já
+passam o `maxDetections` deles.
+
 `loadOrtRuntime()` carrega o `onnxruntime-web` sob demanda e devolve o módulo
 (tipo `OrtRuntime`). As tarefas já o aguardam; chame-o você antes de
 `toFloat32Tensor` sem sessão, ou cedo para adiantar o download. Ver

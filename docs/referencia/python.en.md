@@ -220,6 +220,10 @@ tasks use: `letterbox`, `resize`, `normalize`, `to_chw`, `to_tensor`,
 `nms`, `batched_nms`, `decode_yolo`, `decode_yolo_anchors` and
 `decode_yolo_seg`.
 
+`nms` and `batched_nms` take a keyword-only `max_detections=`: they stop once that
+many boxes are kept and return exactly the start of the unlimited answer. The
+decoders already pass their own `max_detections`.
+
 The normalization constants come with them: `IMAGENET_MEAN`, `IMAGENET_STD`,
 `IDENTITY_MEAN`, `IDENTITY_STD`, `CUSTOM_NORMALIZATION`, and the
 `NORMALIZATION_PRESETS` table.

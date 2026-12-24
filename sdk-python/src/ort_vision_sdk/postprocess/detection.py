@@ -28,17 +28,24 @@ def nms(
     boxes: np.ndarray,
     scores: np.ndarray,
     iou_threshold: float,
+    *,
+    max_detections: int | None = None,
 ) -> np.ndarray:
     """Greedy non-maximum suppression on axis-aligned bounding boxes.
 
     Signature mirrors :func:`torchvision.ops.nms` for drop-in compatibility:
     same argument order, same return semantics (kept indices).
+    ``max_detections`` is an addition of this SDK.
 
     Args:
         boxes: Array of shape ``(N, 4)`` with boxes in ``(x1, y1, x2, y2)``.
         scores: Array of shape ``(N,)`` with detection scores.
         iou_threshold: Boxes with IoU above this value relative to a kept box
             are suppressed.
+        max_detections: Stop once this many boxes are kept. The pass is greedy
+            in score order, so the result is exactly the first
+            ``max_detections`` entries of the unlimited one. ``None`` sets no
+            limit.
 
     Returns:
         Indices of kept boxes, in descending score order. Boxes tied on score
@@ -57,13 +64,20 @@ def nms(
         ``0 / 0`` is ever evaluated: letterbox padding routinely clips boxes
         down to zero area, and the discarded form emitted a ``RuntimeWarning``
         into the caller's logs on ordinary frames.
+
+        The web counterpart also indexes kept boxes in a grid. That was measured
+        here and left out: visiting only the boxes near the kept one, through an
+        index sorted by ``x1``, took 2000 spread boxes from 11.5 ms to 9.8 ms and
+        2000 boxes around 40 objects from 0.59 ms to 0.86 ms. The gather and the
+        mask per kept box cost about what the vectorized IoU they save does.
     """
-    if boxes.size == 0:
+    limit = boxes.shape[0] if max_detections is None else max_detections
+    if boxes.size == 0 or limit <= 0:
         return np.empty((0,), dtype=np.int64)
     if boxes.shape[0] == 1:
         return np.zeros((1,), dtype=np.int64)
     if boxes.shape[0] <= MATRIX_NMS_LIMIT:
-        return _nms_matrix(boxes, scores, iou_threshold)
+        return _nms_matrix(boxes, scores, iou_threshold, limit)
 
     x1, y1, x2, y2 = boxes.T
     areas = (x2 - x1).clip(min=0) * (y2 - y1).clip(min=0)
@@ -73,7 +87,7 @@ def nms(
     while order.size > 0:
         i = int(order[0])
         keep.append(i)
-        if order.size == 1:
+        if order.size == 1 or len(keep) == limit:
             break
         rest = order[1:]
         xx1 = np.maximum(x1[i], x1[rest])
@@ -90,7 +104,12 @@ def nms(
     return np.asarray(keep, dtype=np.int64)
 
 
-def _nms_matrix(boxes: np.ndarray, scores: np.ndarray, iou_threshold: float) -> np.ndarray:
+def _nms_matrix(
+    boxes: np.ndarray,
+    scores: np.ndarray,
+    iou_threshold: float,
+    limit: int,
+) -> np.ndarray:
     """Greedy NMS over a precomputed IoU matrix, for up to :data:`MATRIX_NMS_LIMIT` boxes.
 
     Same result as the loop in :func:`nms`, element for element: the boxes are
@@ -104,6 +123,7 @@ def _nms_matrix(boxes: np.ndarray, scores: np.ndarray, iou_threshold: float) -> 
         scores: Array of shape ``(N,)`` with detection scores.
         iou_threshold: Boxes with IoU above this value relative to a kept box
             are suppressed.
+        limit: Largest number of boxes to keep, at least 1.
 
     Returns:
         Indices of kept boxes, in descending score order.
@@ -122,6 +142,8 @@ def _nms_matrix(boxes: np.ndarray, scores: np.ndarray, iou_threshold: float) -> 
         if removed[i]:
             continue
         keep.append(i)
+        if len(keep) == limit:
+            break
         removed |= over[i]
     kept: np.ndarray = order[np.asarray(keep, dtype=np.int64)]
     return kept
@@ -132,6 +154,8 @@ def batched_nms(
     scores: np.ndarray,
     idxs: np.ndarray,
     iou_threshold: float,
+    *,
+    max_detections: int | None = None,
 ) -> np.ndarray:
     """Per-class NMS — boxes are suppressed only by other boxes of the same class.
 
@@ -143,6 +167,10 @@ def batched_nms(
         idxs: Array of shape ``(N,)`` with the class index of each box. Boxes
             with different ``idxs`` never suppress each other.
         iou_threshold: IoU threshold for suppression within a class.
+        max_detections: Return at most this many boxes. No class can place more
+            than that in the final top, so each per-class pass stops there too,
+            and the result is exactly the first ``max_detections`` entries of the
+            unlimited one. ``None`` sets no limit.
 
     Returns:
         Indices of kept boxes, sorted by descending score across all classes.
@@ -170,13 +198,18 @@ def batched_nms(
     keep: list[int] = []
     for cls in np.unique(idxs):
         cls_indices = np.where(idxs == cls)[0]
-        cls_keep = nms(boxes[cls_indices], scores[cls_indices], iou_threshold)
+        cls_keep = nms(
+            boxes[cls_indices],
+            scores[cls_indices],
+            iou_threshold,
+            max_detections=max_detections,
+        )
         keep.extend(cls_indices[cls_keep].tolist())
 
     if not keep:
         return np.empty((0,), dtype=np.int64)
     keep_arr = np.asarray(keep, dtype=np.int64)
-    order: np.ndarray = np.lexsort((keep_arr, -scores[keep_arr]))
+    order: np.ndarray = np.lexsort((keep_arr, -scores[keep_arr]))[:max_detections]
     ordered: np.ndarray = keep_arr[order]
     return ordered
 
@@ -257,11 +290,16 @@ def decode_yolo_anchors(
     boxes_orig[:, [0, 2]] = boxes_orig[:, [0, 2]].clip(0, orig_w)
     boxes_orig[:, [1, 3]] = boxes_orig[:, [1, 3]].clip(0, orig_h)
 
-    keep = batched_nms(boxes_orig, confidences, class_ids, iou_threshold)
+    keep = batched_nms(
+        boxes_orig,
+        confidences,
+        class_ids,
+        iou_threshold,
+        max_detections=max_detections,
+    )
     if keep.size == 0:
         return _empty_decode_result()
 
-    keep = keep[:max_detections]
     return (
         anchor_idx[keep].astype(np.int64, copy=False),
         boxes_orig[keep],

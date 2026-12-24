@@ -236,6 +236,10 @@ tarefas usam: `letterbox`, `resize`, `normalize`, `to_chw`, `to_tensor`,
 `add_batch_dim`, `reduction_factor`, `from_cv2`/`to_cv2`, `softmax`, `topk`,
 `nms`, `batched_nms`, `decode_yolo`, `decode_yolo_anchors` e `decode_yolo_seg`.
 
+`nms` e `batched_nms` aceitam `max_detections=` (só por nome): param assim que mantêm
+esse número de caixas e devolvem exatamente o começo da resposta sem limite. Os
+decoders já passam o `max_detections` deles.
+
 As constantes de normalização acompanham: `IMAGENET_MEAN`, `IMAGENET_STD`,
 `IDENTITY_MEAN`, `IDENTITY_STD`, `CUSTOM_NORMALIZATION` e a tabela
 `NORMALIZATION_PRESETS`.

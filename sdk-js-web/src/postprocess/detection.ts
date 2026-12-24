@@ -17,6 +17,115 @@ import { InferenceError } from "../core/exceptions.js";
 import { BoundingBox } from "../types.js";
 
 /**
+ * Largest side, in cells, of the grid {@link nms} files kept boxes into.
+ *
+ * Past it the empty cells cost more to build and walk than they save: on 2000
+ * spread boxes a side of 32 ran slower than 16.
+ */
+const MAX_GRID_SIDE = 16;
+
+/**
+ * The boxes {@link nms} has kept so far, filed by the grid cells they touch.
+ *
+ * Two boxes that overlap share at least one cell, because the column and row of
+ * a coordinate never decrease as the coordinate grows. So a candidate only has
+ * to be compared with the kept boxes filed in its own cells, and every box it
+ * could overlap is among them. A box touching several cells is filed in each.
+ *
+ * The side grows with the number of candidates, down to a single cell for a
+ * handful of boxes, where a grid would be pure overhead. Coordinates that do not
+ * map to a cell (`NaN`, or an infinite extent) fall into the first one, and an
+ * inverted box touches none: neither overlaps anything, so nothing is missed.
+ */
+class KeptBoxes {
+  private readonly _side: number;
+  private readonly _minX: number;
+  private readonly _minY: number;
+  private readonly _cellsPerX: number;
+  private readonly _cellsPerY: number;
+  private readonly _cells: number[][] = [];
+  private readonly _boxes: Float32Array;
+  private readonly _areas: Float32Array;
+  private _count = 0;
+
+  /** @param boxes Every candidate, flat xyxy; sets the grid's extent. */
+  constructor(boxes: Float32Array) {
+    const n = boxes.length / 4;
+    this._side = Math.min(MAX_GRID_SIDE, Math.max(1, Math.ceil(Math.sqrt(n) / 4)));
+    let minX = Infinity;
+    let minY = Infinity;
+    let maxX = -Infinity;
+    let maxY = -Infinity;
+    for (let i = 0; i < boxes.length; i += 4) {
+      const x1 = boxes[i] as number;
+      const y1 = boxes[i + 1] as number;
+      const x2 = boxes[i + 2] as number;
+      const y2 = boxes[i + 3] as number;
+      if (x1 < minX) minX = x1;
+      if (y1 < minY) minY = y1;
+      if (x2 > maxX) maxX = x2;
+      if (y2 > maxY) maxY = y2;
+    }
+    this._minX = minX;
+    this._minY = minY;
+    this._cellsPerX = this._side / (maxX - minX);
+    this._cellsPerY = this._side / (maxY - minY);
+    for (let i = 0; i < this._side * this._side; i++) this._cells.push([]);
+    this._boxes = new Float32Array(boxes.length);
+    this._areas = new Float32Array(n);
+  }
+
+  /**
+   * File the box unless one already kept overlaps it beyond `iouThreshold`.
+   *
+   * @returns Whether the box was kept.
+   */
+  tryKeep(x1: number, y1: number, x2: number, y2: number, iouThreshold: number): boolean {
+    const side = this._side;
+    const last = side - 1;
+    const firstColumn = Math.min(last, (x1 - this._minX) * this._cellsPerX) | 0;
+    const lastColumn = Math.min(last, (x2 - this._minX) * this._cellsPerX) | 0;
+    const firstRow = Math.min(last, (y1 - this._minY) * this._cellsPerY) | 0;
+    const lastRow = Math.min(last, (y2 - this._minY) * this._cellsPerY) | 0;
+    const boxes = this._boxes;
+    const areas = this._areas;
+    const area = Math.fround(Math.max(0, x2 - x1) * Math.max(0, y2 - y1));
+
+    for (let row = firstRow; row <= lastRow; row++) {
+      for (let column = firstColumn; column <= lastColumn; column++) {
+        const cell = this._cells[row * side + column] as number[];
+        for (let c = 0; c < cell.length; c++) {
+          const k = cell[c] as number;
+          const at = k * 4;
+          const iw =
+            Math.min(boxes[at + 2] as number, x2) - Math.max(boxes[at] as number, x1);
+          if (!(iw > 0)) continue;
+          const ih =
+            Math.min(boxes[at + 3] as number, y2) - Math.max(boxes[at + 1] as number, y1);
+          if (!(ih > 0)) continue;
+          const inter = iw * ih;
+          const union = (areas[k] as number) + area - inter;
+          if (union > 0 && inter / union > iouThreshold) return false;
+        }
+      }
+    }
+
+    const k = this._count++;
+    boxes[k * 4] = x1;
+    boxes[k * 4 + 1] = y1;
+    boxes[k * 4 + 2] = x2;
+    boxes[k * 4 + 3] = y2;
+    areas[k] = area;
+    for (let row = firstRow; row <= lastRow; row++) {
+      for (let column = firstColumn; column <= lastColumn; column++) {
+        (this._cells[row * side + column] as number[]).push(k);
+      }
+    }
+    return true;
+  }
+}
+
+/**
  * Greedy non-maximum suppression on axis-aligned bounding boxes.
  *
  * Mirrors `torchvision.ops.nms` (keeps boxes with the highest score, drops
@@ -25,74 +134,48 @@ import { BoundingBox } from "../types.js";
  * @param boxes Flat array of length `4 * N` in xyxy order: `[x1,y1,x2,y2, ...]`.
  * @param scores Detection score per box, length `N`.
  * @param iouThreshold Boxes with IoU above this threshold relative to a kept box are suppressed.
+ * @param options.maxDetections Stop once this many boxes are kept. The pass is
+ *   greedy in score order, so the result is exactly the first `maxDetections`
+ *   entries of the unlimited one. Defaults to no limit.
  * @returns Indices of kept boxes, in descending score order. Boxes tied on
  *   score are visited lowest-index first, so the survivor of a tie is
  *   deterministic and matches both `torchvision` and the Python SDK.
  *
- * The boxes are copied once into score order, so the inner loop walks a
- * contiguous `Float32Array` instead of hopping through `order` into the caller's
- * layout. A pair with no horizontal overlap is skipped before the vertical
- * extent is computed: its IoU is `0`, which suppresses nothing for any
- * non-negative threshold — the shortcut is gated on that so a negative
- * threshold keeps the exact semantics.
+ * Each candidate is compared with the kept boxes near it ({@link KeptBoxes})
+ * instead of each kept box with every candidate left. That is the same set of
+ * decisions: a candidate falls exactly when some kept box ahead of it overlaps
+ * it beyond the threshold. An IoU is never negative, so a negative threshold
+ * suppresses everything after the first box, which is answered directly.
  */
 export function nms(
   boxes: Float32Array,
   scores: Float32Array,
   iouThreshold: number,
+  options: { readonly maxDetections?: number } = {},
 ): Int32Array {
   const n = scores.length;
-  if (n === 0) return new Int32Array(0);
+  const limit = options.maxDetections ?? Infinity;
+  if (n === 0 || limit <= 0) return new Int32Array(0);
 
   const order = new Array<number>(n);
   for (let i = 0; i < n; i++) order[i] = i;
   order.sort((a, b) => (scores[b] as number) - (scores[a] as number) || a - b);
+  if (iouThreshold < 0) return Int32Array.of(order[0] as number);
 
-  const sorted = new Float32Array(n * 4);
-  const areas = new Float32Array(n);
-  for (let k = 0; k < n; k++) {
-    const i = (order[k] as number) * 4;
-    const x1 = boxes[i] as number;
-    const y1 = boxes[i + 1] as number;
-    const x2 = boxes[i + 2] as number;
-    const y2 = boxes[i + 3] as number;
-    sorted[k * 4] = x1;
-    sorted[k * 4 + 1] = y1;
-    sorted[k * 4 + 2] = x2;
-    sorted[k * 4 + 3] = y2;
-    areas[k] = Math.max(0, x2 - x1) * Math.max(0, y2 - y1);
-  }
-
-  const skipDisjoint = iouThreshold >= 0;
-  const suppressed = new Uint8Array(n);
+  const kept = new KeptBoxes(boxes);
   const keep: number[] = [];
-
-  for (let k = 0; k < n; k++) {
-    if (suppressed[k]) continue;
-    keep.push(order[k] as number);
-
-    const ax1 = sorted[k * 4] as number;
-    const ay1 = sorted[k * 4 + 1] as number;
-    const ax2 = sorted[k * 4 + 2] as number;
-    const ay2 = sorted[k * 4 + 3] as number;
-    const ak = areas[k] as number;
-
-    for (let m = k + 1; m < n; m++) {
-      if (suppressed[m]) continue;
-      const bx1 = sorted[m * 4] as number;
-      const by1 = sorted[m * 4 + 1] as number;
-      const bx2 = sorted[m * 4 + 2] as number;
-      const by2 = sorted[m * 4 + 3] as number;
-      const iw = Math.max(0, Math.min(ax2, bx2) - Math.max(ax1, bx1));
-      if (iw === 0 && skipDisjoint) continue;
-      const ih = Math.max(0, Math.min(ay2, by2) - Math.max(ay1, by1));
-      const inter = iw * ih;
-      const union = ak + (areas[m] as number) - inter;
-      const iou = union > 0 ? inter / union : 0;
-      if (iou > iouThreshold) suppressed[m] = 1;
-    }
+  for (let k = 0; k < n && keep.length < limit; k++) {
+    const candidate = order[k] as number;
+    const at = candidate * 4;
+    const isKept = kept.tryKeep(
+      boxes[at] as number,
+      boxes[at + 1] as number,
+      boxes[at + 2] as number,
+      boxes[at + 3] as number,
+      iouThreshold,
+    );
+    if (isKept) keep.push(candidate);
   }
-
   return Int32Array.from(keep);
 }
 
@@ -106,6 +189,10 @@ export function nms(
  * @param idxs Class index per box, length `N`. Boxes with different `idxs`
  *   never suppress each other.
  * @param iouThreshold IoU threshold for suppression within a class.
+ * @param options.maxDetections Return at most this many boxes. No class can
+ *   place more than that in the final top, so each per-class pass stops there
+ *   too, and the result is exactly the first `maxDetections` entries of the
+ *   unlimited one. Defaults to no limit.
  * @returns Indices of kept boxes, sorted by descending score across all
  *   classes. Survivors from different classes that are tied on score are
  *   ordered lowest-index first — an explicit tie-break, because the order the
@@ -117,6 +204,7 @@ export function batchedNms(
   scores: Float32Array,
   idxs: Int32Array,
   iouThreshold: number,
+  options: { readonly maxDetections?: number } = {},
 ): Int32Array {
   if (scores.length === 0) return new Int32Array(0);
 
@@ -141,14 +229,14 @@ export function batchedNms(
       subBoxes[k * 4 + 3] = boxes[i * 4 + 3] as number;
       subScores[k] = scores[i] as number;
     }
-    const subKeep = nms(subBoxes, subScores, iouThreshold);
+    const subKeep = nms(subBoxes, subScores, iouThreshold, options);
     for (let k = 0; k < subKeep.length; k++) {
       keep.push(indices[subKeep[k] as number] as number);
     }
   }
 
   keep.sort((a, b) => (scores[b] as number) - (scores[a] as number) || a - b);
-  return Int32Array.from(keep);
+  return Int32Array.from(keep.slice(0, options.maxDetections));
 }
 
 export interface DecodeYoloAnchorsOptions {
@@ -286,10 +374,8 @@ export function decodeYoloAnchors(
     scoresArr[i] = bestScore;
     idxsArr[i] = bestClass;
   }
-  const kept = batchedNms(flatBoxes, scoresArr, idxsArr, iouThreshold);
-  if (kept.length === 0) return emptyDecoded();
-
-  const k = Math.min(kept.length, maxDetections);
+  const kept = batchedNms(flatBoxes, scoresArr, idxsArr, iouThreshold, { maxDetections });
+  const k = kept.length;
   const anchorIndices = new Int32Array(k);
   const boxesXyxy = new Float32Array(k * 4);
   const classIds = new Int32Array(k);

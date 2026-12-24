@@ -7,6 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **`nms` and `batched_nms` take `max_detections=`** (keyword-only). They stop
+  once that many boxes are kept and return exactly the first `max_detections`
+  entries of the unlimited answer. `None`, the default, changes nothing.
+
+### Changed
+
+- **The decoders stop NMS at `max_detections`** instead of finishing the pass and
+  cutting its result, with the same output. It pays when more boxes survive than
+  the cap: decoding 2000 spread candidates of a one-class model went from 25.1 to
+  6.4 ms, and 2000 candidates on 40 objects, where the cap is never reached,
+  stayed the same (2.5 → 2.4 ms). Medians from `scripts/bench.py` against the
+  0.13.0 code on the same machine.
+
 ### Fixed
 
 - **Task, decoder and preprocessing failures are `OrtVisionError`s.** An

@@ -10,6 +10,7 @@ from __future__ import annotations
 import numpy as np
 from PIL import Image
 
+from ort_vision_sdk.core.exceptions import ImageShapeError
 from ort_vision_sdk.normalization import IMAGENET_MEAN as IMAGENET_MEAN
 from ort_vision_sdk.normalization import IMAGENET_STD as IMAGENET_STD
 from ort_vision_sdk.types import ImageArray
@@ -156,10 +157,12 @@ def from_cv2(bgr_image: np.ndarray) -> ImageArray:
         HWC uint8 RGB array (the SDK's canonical :data:`ImageArray`).
 
     Raises:
-        ValueError: If ``bgr_image`` is not a 3-D array with exactly 3 channels.
+        ImageLoadError: If ``bgr_image`` is not a 3-D array with exactly 3 channels.
     """
     if bgr_image.ndim != 3 or bgr_image.shape[2] != 3:
-        raise ValueError(f"from_cv2: expected an HWC 3-channel array, got shape {bgr_image.shape}.")
+        raise ImageShapeError(
+            f"from_cv2: expected an HWC 3-channel array, got shape {bgr_image.shape}."
+        )
     return np.ascontiguousarray(bgr_image[..., ::-1])
 
 
@@ -176,10 +179,10 @@ def to_cv2(image: ImageArray) -> np.ndarray:
         HWC uint8 BGR array.
 
     Raises:
-        ValueError: If ``image`` is not a 3-D array with exactly 3 channels.
+        ImageLoadError: If ``image`` is not a 3-D array with exactly 3 channels.
     """
     if image.ndim != 3 or image.shape[2] != 3:
-        raise ValueError(f"to_cv2: expected an HWC 3-channel array, got shape {image.shape}.")
+        raise ImageShapeError(f"to_cv2: expected an HWC 3-channel array, got shape {image.shape}.")
     return np.ascontiguousarray(image[..., ::-1])
 
 

@@ -9,6 +9,7 @@ from typing import TYPE_CHECKING
 import numpy as np
 
 from ort_vision_sdk.core.backend import read_metadata
+from ort_vision_sdk.core.exceptions import ModelOutputError
 from ort_vision_sdk.core.providers import ProviderSpec
 from ort_vision_sdk.core.timing import SpeedTimer
 from ort_vision_sdk.graph import model_names, resolve_input_size
@@ -373,14 +374,16 @@ class Classifier(VisionTask):
             input is returned cast to ``float32``.
 
         Raises:
-            ValueError: If the output cannot be squeezed down to a 1-D vector
-                (i.e. the model emits an unexpected shape).
+            InferenceError: If the output cannot be squeezed down to a 1-D vector
+                (i.e. the model emits an unexpected shape), or is empty.
         """
         scores = np.squeeze(output, axis=0) if output.ndim == 2 else output
         if scores.ndim != 1:
-            raise ValueError(
+            raise ModelOutputError(
                 f"Expected classifier output to reduce to a 1-D vector, got shape {scores.shape}."
             )
+        if scores.size == 0:
+            raise ModelOutputError("Classifier produced no probabilities (empty output).")
         return softmax(scores) if self._apply_softmax else scores.astype(np.float32, copy=False)
 
     def _infer_num_classes(self) -> int | None:

@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- **Task, decoder and preprocessing failures are `OrtVisionError`s.** An
+  unsupported `head`, a model output of the wrong shape or empty, and an array
+  `from_cv2`/`to_cv2` cannot read raised a bare `ValueError`, so the documented
+  `except OrtVisionError` let them through. They now raise `ModelLoadError`,
+  `InferenceError` and `ImageLoadError` respectively, as in the web SDK, and are
+  still `ValueError`s, so existing handlers keep working. A contradictory
+  `normalization` / `mean` / `std` stays a plain `ValueError`: that is a
+  programming error, not a vision failure.
+
 ## [0.13.0] - 2026-12-22
 
 ### Added

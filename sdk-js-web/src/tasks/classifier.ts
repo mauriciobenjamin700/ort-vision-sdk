@@ -4,6 +4,7 @@
 
 import type * as ort from "onnxruntime-web";
 
+import { InferenceError } from "../core/exceptions.js";
 import { type ModelSource, type OrtSessionOptions, OrtSession } from "../core/session.js";
 import { SpeedTimer } from "../core/timing.js";
 import { type ImageInput, loadImageSource } from "../io/image.js";
@@ -260,7 +261,12 @@ export class Classifier extends VisionTask {
     return this.predict(image, options);
   }
 
-  /** Run classification on a single image. */
+  /**
+   * Run classification on a single image.
+   *
+   * @throws {@link InferenceError} when the run fails, or its output is missing or
+   *   empty.
+   */
   async predict(
     image: ImageInput,
     options: ClassifierPredictOptions = {},
@@ -280,11 +286,11 @@ export class Classifier extends VisionTask {
     timer.stage("inference");
     const firstOutputName = this._session.outputNames[0];
     if (firstOutputName === undefined) {
-      throw new Error("Classifier model has no outputs.");
+      throw new InferenceError("Classifier model has no outputs.");
     }
     const raw = outputs[firstOutputName];
     if (raw === undefined) {
-      throw new Error(`Classifier model output ${firstOutputName} missing from run() result.`);
+      throw new InferenceError(`Classifier model output ${firstOutputName} missing from run() result.`);
     }
     const fullProbs = this._postprocess(asFloat32Array(raw.data));
 
@@ -303,7 +309,7 @@ export class Classifier extends VisionTask {
       });
     }
     if (probabilities.length === 0) {
-      throw new Error("Classifier produced no probabilities (empty output).");
+      throw new InferenceError("Classifier produced no probabilities (empty output).");
     }
 
     const top = probabilities[0] as ClassProbability;

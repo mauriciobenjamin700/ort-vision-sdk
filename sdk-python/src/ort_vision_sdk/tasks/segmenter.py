@@ -10,6 +10,7 @@ import numpy as np
 from numpy.typing import NDArray
 
 from ort_vision_sdk.core.backend import read_metadata
+from ort_vision_sdk.core.exceptions import ModelOutputError, UnsupportedHeadError
 from ort_vision_sdk.core.providers import ProviderSpec
 from ort_vision_sdk.core.timing import SpeedTimer
 from ort_vision_sdk.graph import model_names, resolve_input_size
@@ -142,10 +143,12 @@ class Segmenter(VisionTask):
                 overridden per :meth:`predict` call.
 
         Raises:
-            ValueError: If ``head`` is not a recognised value.
+            ModelLoadError: If ``head`` is not a recognised value.
         """
         if head != "yolo-seg":
-            raise ValueError(f"Unsupported segmenter head {head!r}. Supported: 'yolo-seg'.")
+            raise UnsupportedHeadError(
+                f"Unsupported segmenter head {head!r}. Supported: 'yolo-seg'."
+            )
         super().__init__(
             model_path,
             providers=providers,
@@ -421,6 +424,9 @@ class Segmenter(VisionTask):
 
         Per-anchor output is 3-D ``(1, channels, anchors)``; prototypes are
         4-D ``(1, num_mask_coefs, mask_h, mask_w)``.
+
+        Raises:
+            InferenceError: If either of the two is missing.
         """
         per_anchor: np.ndarray | None = None
         prototypes: np.ndarray | None = None
@@ -431,7 +437,9 @@ class Segmenter(VisionTask):
                 prototypes = out
         if per_anchor is None or prototypes is None:
             shapes = [tuple(o.shape) for o in outputs]
-            raise ValueError(f"Segmenter expected one 3-D and one 4-D output, got shapes={shapes}.")
+            raise ModelOutputError(
+                f"Segmenter expected one 3-D and one 4-D output, got shapes={shapes}."
+            )
         return per_anchor, prototypes
 
     def _build_instance(

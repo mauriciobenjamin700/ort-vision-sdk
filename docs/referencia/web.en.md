@@ -87,6 +87,20 @@ Exported exception hierarchy: `OrtVisionError` (base), `ImageLoadError`,
 `InferenceError`, `LabelMapError`, `ModelLoadError`,
 `ProviderNotAvailableError`, `FusionError`, `NoDetectionsError`.
 
+| Exception | When |
+| --- | --- |
+| `ModelLoadError` | The model does not load, or the requested `head` does not exist. |
+| `InferenceError` | The run fails, or the model output is missing, empty or has an unexpected shape (tasks and decoders). |
+| `ImageLoadError` | The image does not decode, or a preprocessing helper gets a buffer of the wrong length or a non-positive target. |
+| `LabelMapError` | The labels do not resolve. |
+| `ProviderNotAvailableError` | Kept for parity with Python. The web SDK never throws it: a provider the browser refuses surfaces as `ModelLoadError`. |
+| `FusionError` | The model is not a fused pipeline, or an output of the contract is missing. |
+| `NoDetectionsError` | Nothing was detected and `raiseOnEmpty` is on. |
+
+`error.name` is a literal in every class, so it survives minification and is safe
+to group on in telemetry. `normalization` next to `mean`/`std` throws a
+`RangeError`, outside the hierarchy, because it is a programming error.
+
 ## Empty results
 
 `Detector`, `Segmenter` and `DetectClassify` take `raiseOnEmpty` in both their

@@ -16,6 +16,7 @@
  * thresholding.
  */
 
+import { InferenceError } from "../core/exceptions.js";
 import { decodeYoloAnchors } from "./detection.js";
 import { BoundingBox, Mask } from "../types.js";
 
@@ -62,6 +63,8 @@ export interface DecodedSegmentation {
  * @param perAnchorDims Dims as reported by ORT, e.g. `[1, 116, 8400]`.
  * @param prototypeData Flat `output1`, length `numMaskCoefs * maskH * maskW`.
  * @param prototypeDims Dims as reported by ORT, e.g. `[1, 32, 160, 160]`.
+ * @throws {@link InferenceError} when either tensor has an unexpected shape, or
+ *   the two do not come from the same model.
  */
 export function decodeYoloSeg(
   perAnchorData: Float32Array,
@@ -73,12 +76,12 @@ export function decodeYoloSeg(
   let pDims = prototypeDims;
   if (pDims.length === 4) {
     if (pDims[0] !== 1) {
-      throw new Error(`decodeYoloSeg: expected batch size 1 in prototypes, got ${pDims[0]}.`);
+      throw new InferenceError(`decodeYoloSeg: expected batch size 1 in prototypes, got ${pDims[0]}.`);
     }
     pDims = [pDims[1] as number, pDims[2] as number, pDims[3] as number];
   }
   if (pDims.length !== 3) {
-    throw new Error(
+    throw new InferenceError(
       `decodeYoloSeg: expected 3-D prototypes after batch removal, got dims=${JSON.stringify(prototypeDims)}.`,
     );
   }
@@ -89,19 +92,19 @@ export function decodeYoloSeg(
   const channels = perAnchorDims.length === 3 ? perAnchorDims[1] : perAnchorDims[0];
   const numAnchors = perAnchorDims.length === 3 ? perAnchorDims[2] : perAnchorDims[1];
   if (channels === undefined || numAnchors === undefined) {
-    throw new Error(
+    throw new InferenceError(
       `decodeYoloSeg: cannot read channels/numAnchors from dims=${JSON.stringify(perAnchorDims)}.`,
     );
   }
 
   const expectedChannels = 4 + options.numClasses + numMaskCoefs;
   if (channels !== expectedChannels) {
-    throw new Error(
+    throw new InferenceError(
       `decodeYoloSeg: channels=${channels} does not match 4 + numClasses(${options.numClasses}) + numMaskCoefs(${numMaskCoefs}) = ${expectedChannels}.`,
     );
   }
   if (prototypeData.length !== numMaskCoefs * maskH * maskW) {
-    throw new Error(
+    throw new InferenceError(
       `decodeYoloSeg: prototype length ${prototypeData.length} does not match dims=${JSON.stringify(prototypeDims)}.`,
     );
   }

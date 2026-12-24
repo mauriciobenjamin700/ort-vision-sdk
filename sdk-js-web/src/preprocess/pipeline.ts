@@ -22,6 +22,7 @@
  */
 
 import { createCanvas, get2DContext, rgbToImageData, type Canvas2D, type Context2D } from "../core/canvas.js";
+import { ImageLoadError } from "../core/exceptions.js";
 import { RGBImage } from "../types.js";
 
 const INV_255 = 1 / 255;
@@ -147,6 +148,7 @@ export class LetterboxPipeline {
    * @param targetWidth Model input width in pixels.
    * @param targetHeight Model input height in pixels.
    * @param fill RGB padding colour; defaults to YOLO grey.
+   * @throws {@link ImageLoadError} when either target side is not positive.
    */
   constructor(
     targetWidth: number,
@@ -154,7 +156,7 @@ export class LetterboxPipeline {
     fill: readonly [number, number, number] = [114, 114, 114],
   ) {
     if (targetWidth <= 0 || targetHeight <= 0) {
-      throw new Error(`Invalid letterbox target ${targetWidth}x${targetHeight}.`);
+      throw new ImageLoadError(`Invalid letterbox target ${targetWidth}x${targetHeight}.`);
     }
     this._targetWidth = targetWidth;
     this._targetHeight = targetHeight;
@@ -362,6 +364,7 @@ export class ResizePipeline {
    * @param targetHeight Model input height in pixels.
    * @param mean Per-channel RGB mean in `[0, 1]`. Defaults to no shift.
    * @param std Per-channel RGB standard deviation. Defaults to no scaling.
+   * @throws {@link ImageLoadError} when either target side is not positive.
    */
   constructor(
     targetWidth: number,
@@ -370,7 +373,7 @@ export class ResizePipeline {
     std: readonly [number, number, number] = [1, 1, 1],
   ) {
     if (targetWidth <= 0 || targetHeight <= 0) {
-      throw new Error(`Invalid resize target ${targetWidth}x${targetHeight}.`);
+      throw new ImageLoadError(`Invalid resize target ${targetWidth}x${targetHeight}.`);
     }
     this._targetWidth = targetWidth;
     this._targetHeight = targetHeight;

@@ -7,6 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- **`error.name` survives minification.** `OrtVisionError` read it from
+  `new.target.name`, and a minifier renames classes, so a production bundle
+  reported a stray letter instead of `"ModelLoadError"`. Every class now carries
+  its name as a literal. A subclass of your own inherits the parent's `name`
+  unless it sets one.
+- **Task, decoder and preprocessing failures are `OrtVisionError`s.** They threw
+  a generic `Error`, so `instanceof OrtVisionError` missed them. An unsupported
+  `head` is now a `ModelLoadError`; a missing, empty or misshapen model output an
+  `InferenceError`; an invalid resize/letterbox target or a buffer of the wrong
+  length (`resize`, `toCHW`, `fromCv2`) an `ImageLoadError`. Messages are
+  unchanged and they are all still `instanceof Error`. A contradictory
+  `normalization` / `mean` / `std` stays a `RangeError`: that is a programming
+  error, not a vision failure.
+
 ## [0.14.0] - 2026-12-05
 
 ### Changed

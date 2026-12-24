@@ -87,6 +87,20 @@ Hierarquia de exceções exportada: `OrtVisionError` (base), `ImageLoadError`,
 `InferenceError`, `LabelMapError`, `ModelLoadError`,
 `ProviderNotAvailableError`, `FusionError`, `NoDetectionsError`.
 
+| Exceção | Quando |
+| --- | --- |
+| `ModelLoadError` | O modelo não carrega, ou o `head` pedido não existe. |
+| `InferenceError` | A execução falha, ou a saída do modelo falta, vem vazia ou com shape inesperado (tasks e decoders). |
+| `ImageLoadError` | A imagem não decodifica, ou um helper de pré-processamento recebe um buffer do tamanho errado ou um alvo não positivo. |
+| `LabelMapError` | Os labels não resolvem. |
+| `ProviderNotAvailableError` | Existe por paridade com o Python. O SDK web não a lança: provider que o navegador recusa chega como `ModelLoadError`. |
+| `FusionError` | O modelo não é um pipeline fundido, ou falta uma saída do contrato. |
+| `NoDetectionsError` | Nada foi detectado e `raiseOnEmpty` está ativo. |
+
+`error.name` é um literal em cada classe, então sobrevive à minificação e serve
+para agrupar em telemetria. `normalization` junto com `mean`/`std` lança
+`RangeError`, fora da hierarquia, porque é erro de programação.
+
 ## Resultado vazio
 
 `Detector`, `Segmenter` e `DetectClassify` aceitam `raiseOnEmpty` nas opções de

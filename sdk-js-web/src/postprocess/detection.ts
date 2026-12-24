@@ -13,6 +13,7 @@
  * `[1, 4 + nc, N]` output layout.
  */
 
+import { InferenceError } from "../core/exceptions.js";
 import { BoundingBox } from "../types.js";
 
 /**
@@ -195,6 +196,8 @@ export interface DecodedAnchors {
  * @param data Flat per-anchor output, length `channels * numAnchors`.
  * @param dims Dims as reported by ORT, e.g. `[1, 84, 8400]` (det) or
  *   `[1, 116, 8400]` (seg). The leading batch dim must be 1.
+ * @throws {@link InferenceError} when the dims, the class count or the buffer
+ *   length do not describe a single-image YOLO output.
  */
 export function decodeYoloAnchors(
   data: Float32Array,
@@ -204,12 +207,12 @@ export function decodeYoloAnchors(
   let normalized = dims;
   if (normalized.length === 3) {
     if (normalized[0] !== 1) {
-      throw new Error(`decodeYoloAnchors: expected batch size 1, got ${normalized[0]}.`);
+      throw new InferenceError(`decodeYoloAnchors: expected batch size 1, got ${normalized[0]}.`);
     }
     normalized = [normalized[1] as number, normalized[2] as number];
   }
   if (normalized.length !== 2) {
-    throw new Error(
+    throw new InferenceError(
       `decodeYoloAnchors: expected 2-D output after batch removal, got dims=${JSON.stringify(dims)}.`,
     );
   }
@@ -229,12 +232,12 @@ export function decodeYoloAnchors(
   } = options;
 
   if (numClasses < 1 || numClasses + 4 > channels) {
-    throw new Error(
+    throw new InferenceError(
       `decodeYoloAnchors: invalid numClasses=${numClasses} for channels=${channels}.`,
     );
   }
   if (data.length !== channels * numAnchors) {
-    throw new Error(
+    throw new InferenceError(
       `decodeYoloAnchors: data length ${data.length} does not match channels*numAnchors=${channels * numAnchors}.`,
     );
   }
@@ -337,6 +340,8 @@ export interface DecodedDetection {
  *
  * Expected raw shape: `[1, 4 + numClasses, N]`. `numClasses` is inferred
  * from the channel count.
+ *
+ * @throws {@link InferenceError} when the output is not in that shape.
  */
 export function decodeYolo(
   output: Float32Array,
@@ -345,7 +350,7 @@ export function decodeYolo(
 ): DecodedDetection[] {
   const channels = outputDims.length === 3 ? outputDims[1] : outputDims[0];
   if (channels === undefined || channels < 5) {
-    throw new Error(
+    throw new InferenceError(
       `decodeYolo: invalid output channel count ${channels} (expected >= 5).`,
     );
   }

@@ -9,6 +9,7 @@ from typing import TYPE_CHECKING, Literal
 import numpy as np
 
 from ort_vision_sdk.core.backend import read_metadata
+from ort_vision_sdk.core.exceptions import UnsupportedHeadError
 from ort_vision_sdk.core.providers import ProviderSpec
 from ort_vision_sdk.core.timing import SpeedTimer
 from ort_vision_sdk.graph import model_names, resolve_input_size
@@ -121,10 +122,10 @@ class Detector(VisionTask):
                 overridden per :meth:`predict` call.
 
         Raises:
-            ValueError: If ``head`` is not a recognised value.
+            ModelLoadError: If ``head`` is not a recognised value.
         """
         if head != "yolo":
-            raise ValueError(f"Unsupported detector head {head!r}. Supported: 'yolo'.")
+            raise UnsupportedHeadError(f"Unsupported detector head {head!r}. Supported: 'yolo'.")
         super().__init__(
             model_path,
             providers=providers,

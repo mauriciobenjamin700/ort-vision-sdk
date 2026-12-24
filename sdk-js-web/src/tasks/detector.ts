@@ -4,6 +4,7 @@
 
 import type * as ort from "onnxruntime-web";
 
+import { InferenceError, ModelLoadError } from "../core/exceptions.js";
 import { type ModelSource, type OrtSessionOptions, OrtSession } from "../core/session.js";
 import { SpeedTimer } from "../core/timing.js";
 
@@ -153,14 +154,19 @@ export class Detector extends VisionTask {
     return this._pipelineCache;
   }
 
-  /** Load the model and resolve labels. */
+  /**
+   * Load the model and resolve labels.
+   *
+   * @throws {@link ModelLoadError} when the model cannot be loaded, or `head` is
+   *   anything but `"yolo"`.
+   */
   static async create(
     model: ModelSource,
     options: DetectorOptions = {},
   ): Promise<Detector> {
     const head: DetectorHead = options.head ?? "yolo";
     if (head !== "yolo") {
-      throw new Error(`Unsupported detector head '${head}'. Supported: 'yolo'.`);
+      throw new ModelLoadError(`Unsupported detector head '${head}'. Supported: 'yolo'.`);
     }
     const session = await OrtSession.create(model, options);
     const numClasses =
@@ -240,6 +246,9 @@ export class Detector extends VisionTask {
    *
    * The returned envelope carries a {@link Speed} breakdown in `speed`,
    * mirroring Ultralytics' `results[0].speed`.
+   *
+   * @throws {@link InferenceError} when the run fails or its output is missing or
+   *   has an unexpected shape.
    */
   async predict(
     image: ImageInput,
@@ -261,11 +270,11 @@ export class Detector extends VisionTask {
 
     const firstOutputName = this._session.outputNames[0];
     if (firstOutputName === undefined) {
-      throw new Error("Detector model has no outputs.");
+      throw new InferenceError("Detector model has no outputs.");
     }
     const raw = outputs[firstOutputName];
     if (raw === undefined) {
-      throw new Error(`Detector model output ${firstOutputName} missing from run() result.`);
+      throw new InferenceError(`Detector model output ${firstOutputName} missing from run() result.`);
     }
 
     const threshold = options.confThreshold ?? this._confThreshold;

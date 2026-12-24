@@ -4,6 +4,7 @@
 
 import type * as ort from "onnxruntime-web";
 
+import { InferenceError, ModelLoadError } from "../core/exceptions.js";
 import {
   type ModelSource,
   type OrtSessionOptions,
@@ -165,14 +166,19 @@ export class Segmenter extends VisionTask {
     return this._pipelineCache;
   }
 
-  /** Load the model and resolve labels. */
+  /**
+   * Load the model and resolve labels.
+   *
+   * @throws {@link ModelLoadError} when the model cannot be loaded, or `head` is
+   *   anything but `"yolo-seg"`.
+   */
   static async create(
     model: ModelSource,
     options: SegmenterOptions = {},
   ): Promise<Segmenter> {
     const head: SegmenterHead = options.head ?? "yolo-seg";
     if (head !== "yolo-seg") {
-      throw new Error(`Unsupported segmenter head '${head}'. Supported: 'yolo-seg'.`);
+      throw new ModelLoadError(`Unsupported segmenter head '${head}'. Supported: 'yolo-seg'.`);
     }
     const session = await OrtSession.create(model, options);
     const numClasses =
@@ -242,7 +248,12 @@ export class Segmenter extends VisionTask {
     return this.predict(image, options);
   }
 
-  /** Run instance segmentation on a single image. */
+  /**
+   * Run instance segmentation on a single image.
+   *
+   * @throws {@link InferenceError} when the run fails, or an output is missing or
+   *   has an unexpected shape.
+   */
   async predict(
     image: ImageInput,
     options: SegmenterPredictOptions = {},
@@ -365,7 +376,7 @@ export class Segmenter extends VisionTask {
       const shapes = this._session.outputNames.map(
         (n) => `${n}: ${JSON.stringify(outputs[n]?.dims ?? [])}`,
       );
-      throw new Error(
+      throw new InferenceError(
         `Segmenter expected one 3-D and one 4-D output, got [${shapes.join(", ")}].`,
       );
     }

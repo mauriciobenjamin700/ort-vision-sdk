@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import numpy as np
 
+from ort_vision_sdk.core.exceptions import ModelOutputError
 from ort_vision_sdk.types import BoundingBox
 
 MATRIX_NMS_LIMIT = 512
@@ -350,14 +351,16 @@ def decode_yolo(
         confidence order. Bounding boxes are in original-image pixel coordinates.
 
     Raises:
-        ValueError: If the channel count is below 5 (i.e. fewer than ``4 + 1``
+        InferenceError: If the channel count is below 5 (i.e. fewer than ``4 + 1``
             channels), which would mean the tensor cannot be a valid
             anchor-free YOLO output.
     """
     channels = output.shape[1] if output.ndim == 3 else output.shape[0]
     num_classes = channels - 4
     if num_classes < 1:
-        raise ValueError(f"decode_yolo: invalid output channel count {channels}; expected >= 5.")
+        raise ModelOutputError(
+            f"decode_yolo: invalid output channel count {channels}; expected >= 5."
+        )
 
     _, boxes, class_ids, confidences = decode_yolo_anchors(
         output,

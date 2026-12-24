@@ -27,6 +27,7 @@ from __future__ import annotations
 import numpy as np
 from numpy.typing import NDArray
 
+from ort_vision_sdk.core.exceptions import ModelOutputError
 from ort_vision_sdk.postprocess.detection import decode_yolo_anchors
 from ort_vision_sdk.types import BoundingBox
 
@@ -83,7 +84,7 @@ def decode_yolo_seg(
         pixel coordinates.
 
     Raises:
-        ValueError: If the per-anchor output channel count does not equal
+        InferenceError: If the per-anchor output channel count does not equal
             ``4 + num_classes + num_mask_coefs`` — i.e. the prototypes and
             per-anchor tensors come from different models, or ``num_classes``
             was misreported.
@@ -95,7 +96,7 @@ def decode_yolo_seg(
     output_2d = output[0] if output.ndim == 3 else output
     expected_channels = 4 + num_classes + num_mask_coefs
     if output_2d.shape[0] != expected_channels:
-        raise ValueError(
+        raise ModelOutputError(
             f"YOLO seg output channel count {output_2d.shape[0]} does not match "
             f"4 + num_classes ({num_classes}) + num_mask_coefs ({num_mask_coefs}) "
             f"= {expected_channels}."

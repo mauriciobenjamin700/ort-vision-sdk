@@ -2,6 +2,15 @@
 
 All exceptions inherit from :class:`OrtVisionError`, so callers can catch the
 base class to handle any SDK-originated failure uniformly.
+
+The one case outside it is a contradictory argument (``normalization`` next to
+``mean``/``std``, or an unknown preset), which stays a plain :class:`ValueError`:
+that is a programming error, not a vision failure.
+
+:class:`UnsupportedHeadError`, :class:`ModelOutputError` and
+:class:`ImageShapeError` are internal: catch their public parent. They exist
+because those failures used to be a bare :class:`ValueError`, and inheriting from
+both keeps an ``except ValueError`` written against it working.
 """
 
 from __future__ import annotations
@@ -12,11 +21,18 @@ class OrtVisionError(Exception):
 
 
 class ModelLoadError(OrtVisionError):
-    """Raised when an ONNX model cannot be loaded into an inference session."""
+    """Raised when an ONNX model cannot be loaded into an inference session.
+
+    Also raised when a task is asked for a model head it does not support.
+    """
 
 
 class InferenceError(OrtVisionError):
-    """Raised when ONNX Runtime fails while executing a model."""
+    """Raised when ONNX Runtime fails while executing a model.
+
+    Also raised when what the model returned is not what the task or decoder can
+    read, such as a tensor of the wrong shape.
+    """
 
 
 class ProviderNotAvailableError(OrtVisionError):
@@ -24,7 +40,10 @@ class ProviderNotAvailableError(OrtVisionError):
 
 
 class ImageLoadError(OrtVisionError):
-    """Raised when an input image cannot be decoded into the canonical array format."""
+    """Raised when an input image cannot be decoded into the canonical array format.
+
+    Also raised when a preprocessing helper gets an array that is not an image.
+    """
 
 
 class LabelMapError(OrtVisionError):
@@ -56,3 +75,15 @@ class FusionError(OrtVisionError):
     cannot be reconciled, a classifier whose graph will not accept a batch of
     crops, or a fused graph that fails its post-build validation run.
     """
+
+
+class UnsupportedHeadError(ModelLoadError, ValueError):
+    """A task was asked for a model head it does not implement."""
+
+
+class ModelOutputError(InferenceError, ValueError):
+    """The model answered with a tensor the task or decoder cannot read."""
+
+
+class ImageShapeError(ImageLoadError, ValueError):
+    """A preprocessing helper got an array whose shape is not an image."""

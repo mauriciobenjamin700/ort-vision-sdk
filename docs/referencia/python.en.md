@@ -111,6 +111,21 @@ Exported exception hierarchy: `OrtVisionError` (base), `ImageLoadError`,
 `InferenceError`, `LabelMapError`, `ModelLoadError`,
 `ProviderNotAvailableError`, `FusionError`, `NoDetectionsError`.
 
+| Exception | When |
+| --- | --- |
+| `ModelLoadError` | The model does not load, or the requested `head` does not exist. |
+| `InferenceError` | The run fails, or the model output is missing, empty or has an unexpected shape (tasks and decoders). |
+| `ImageLoadError` | The image does not decode, or a preprocessing helper gets an array that is not 3-channel HWC. |
+| `LabelMapError` | The labels do not resolve. |
+| `ProviderNotAvailableError` | The requested provider does not exist in this ONNX Runtime build. |
+| `FusionError` | Two models cannot be fused, or the file is not a fused pipeline. |
+| `NoDetectionsError` | Nothing was detected and `raise_on_empty` is on. |
+
+The first three are also `ValueError`s when the failure is the `head`, the shape of
+the output or an invalid array, so code that already caught `ValueError` keeps
+working. `normalization` next to `mean`/`std` stays a plain `ValueError`: it is a
+programming error.
+
 They all come from the package root, the same way the web SDK exports them:
 
 ```python

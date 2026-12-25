@@ -27,6 +27,7 @@ _Gerado automaticamente por `make releases-md` a partir das git tags._
 
 | Tag | Data | Commit |
 | --- | ---- | ------ |
+| web-v0.15.0 | 2026-12-25 | 0e14af3 |
 | web-v0.14.0 | 2026-12-05 | cc57027 |
 | web-v0.13.0 | 2026-11-20 | 7a62555 |
 | web-v0.12.0 | 2026-10-03 | 331a92a |
